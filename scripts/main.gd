@@ -1292,7 +1292,7 @@ func _run_enemy_turn(unit: Battle.UnitData) -> void:
 				return
 			battle.end_turn()
 			return
-	if unit.skill == "warcry" and not battle.is_over and battle.can_skill():
+	if unit.skill == "warcry" and not battle.is_over and unit.can_skill():
 		var allies_near := 0
 		for u in battle.units:
 			if u != unit and u.alive and u.team == unit.team \
