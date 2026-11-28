@@ -2123,7 +2123,8 @@ func _initialize() -> void:
 	# reset 归零
 	grs.gold = 77
 	grs.reset(false)
-	_check(grs.gold == 0, "重置远征后金币归零")
+	_check(grs.gold == int(grs.START_GOLD), "重置远征后回到开局金币（%d）" % grs.gold)
+	_check(int(grs.START_GOLD) == 100, "开局自带 100 金币（实际 %d）" % int(grs.START_GOLD))
 	grs.queue_free()
 
 	# 商店：随机 6 件、每件 150 金币、不能重复买

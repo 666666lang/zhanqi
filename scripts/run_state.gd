@@ -11,6 +11,8 @@ const CAKE_BOSS_HEAL := 0.25     # 蛋糕：进 BOSS 战时全队回复 25% 生�
 const PORTFOLIO_ELITE_HP := 0.8   # 冒险日志：精英敌人开战 80% 血
 
 # 金币：普通战斗 / 精英战斗的掉落区间
+const START_GOLD := 100            # 开局自带的金币
+
 const GOLD_NORMAL_MIN := 25
 const GOLD_NORMAL_MAX := 35
 const GOLD_ELITE_MIN := 45
@@ -224,7 +226,7 @@ const PROMO_SKILL_COST := 5
 const PROMO_NAMES := {"shield": "盾兵", "axe": "斧兵", "crossbow": "弩兵", "hunter": "猎人"}
 
 var treasures: Array = []   # 已获得的宝物 id
-var gold := 0               # 金币
+var gold := START_GOLD      # 金币（开局自带 100）
 var last_gold_gain := 0     # 上一场战斗的金币收入（给界面提示用）
 var shop_stock: Array = []  # 本次商店摆出来的宝物 id
 var shop_bought: Array = [] # 本次商店已买走的 id
@@ -248,7 +250,7 @@ func reset(random_encounters := true) -> void:
 	failed = false
 	last_level_ups = []
 	treasures = []
-	gold = 0
+	gold = START_GOLD
 	last_gold_gain = 0
 	shop_stock = []
 	shop_bought = []
