@@ -99,6 +99,10 @@ const BLADE_HP := 60              # 哥布林刀手（挥砍 + 流血）
 const BLADE_ATK := 8
 const BLADE_SPD := 10
 # 关底 BOSS：哥布林将军（战吼 / 跳劈）
+const WARRIOR_HP := 45              # 哥布林战士（BOSS 护卫）
+const WARRIOR_ATK := 5
+const WARRIOR_SPD := 11
+
 const GENERAL_HP := 110
 const GENERAL_ATK := 12
 const GENERAL_SPD := 10
@@ -433,7 +437,7 @@ func _build_nodes(random_encounters := true) -> Array:
 			# 关底：哥布林将军（战吼 / 跳劈）+ 一只哥布林狂战士
 			node["kind"] = "goblins"
 			node["name"] = "哥布林将军"
-			node["count"] = 3
+			node["count"] = 6
 			node["hp"] = GENERAL_HP
 			node["atk"] = GENERAL_ATK
 			node["spd"] = GENERAL_SPD
@@ -446,6 +450,11 @@ func _build_nodes(random_encounters := true) -> Array:
 				{"kind": "goblin_thrower", "name": "哥布林飞斧手", "hp": THROWER_HP,
 					"atk": THROWER_ATK, "spd": THROWER_SPD, "range": THROWER_RANGE,
 					"count": 1, "backline": true},
+				{"kind": "goblin_warrior", "name": "哥布林战士", "hp": WARRIOR_HP,
+					"atk": WARRIOR_ATK, "spd": WARRIOR_SPD, "range": 1, "count": 2},
+				{"kind": "goblin_thief", "name": "哥布林刺客", "hp": THIEF_HP,
+					"atk": THIEF_ATK, "spd": THIEF_SPD, "range": 1, "move": THIEF_MOVE,
+					"count": 1},
 			]
 		elif not random_encounters:
 			# 确定性模式：除固定酒馆外一律普通战斗（方便测试复现）

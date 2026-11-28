@@ -29,6 +29,7 @@ const MINI := {
 	"goblin_blade": {"file": "goblin_blade", "idle": [0, 4], "walk": [1, 6], "attack": [3, 5], "hurt": [4, 2], "death": [5, 6]},
 	"goblin_thief": {"file": "goblin_thief", "idle": [0, 4], "walk": [1, 6], "attack": [3, 4], "hurt": [5, 2], "death": [6, 4]},
 	"goblin_recruit": {"file": "goblin_recruit", "idle": [0, 4], "walk": [1, 6], "attack": [3, 4], "hurt": [4, 2], "death": [5, 4]},
+	"goblin_warrior": {"file": "goblin_recruit", "idle": [0, 4], "walk": [1, 6], "attack": [3, 4], "hurt": [4, 2], "death": [5, 4]},
 	"wolf": {"file": "wolf", "scale": 3.2, "idle": [0, 4], "walk": [1, 6], "attack": [3, 5], "hurt": [6, 2], "death": [7, 4]},
 }
 const MINI_FPS := {"idle": 6.0, "walk": 8.4, "attack": 16.0, "hurt": 14.0, "death": 12.0}

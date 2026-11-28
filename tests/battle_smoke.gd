@@ -890,17 +890,20 @@ func _initialize() -> void:
 		and int(rs.nodes[15]["spd"]) == 10,
 		"第 16 站是哥布林将军（110 血 / 攻 12 / 速 10）")
 	var boss_units: Array = rs.nodes[15]["units"]
-	_check(boss_units.size() == 3, "BOSS 队伍 3 人（实际 %d）" % boss_units.size())
+	_check(boss_units.size() == 5, "BOSS 队伍 5 条配置（实际 %d）" % boss_units.size())
 	_check(String(boss_units[0]["kind"]) == "goblin_general"
 		and String(boss_units[1]["kind"]) == "goblin_berserk"
-		and String(boss_units[2]["kind"]) == "goblin_thrower",
-		"BOSS 队伍 = 将军 + 狂战士 + 飞斧手")
+		and String(boss_units[2]["kind"]) == "goblin_thrower"
+		and String(boss_units[3]["kind"]) == "goblin_warrior"
+		and int(boss_units[3]["count"]) == 2
+		and String(boss_units[4]["kind"]) == "goblin_thief",
+		"BOSS 队伍 = 将军 + 狂战士 + 飞斧手 + 2 战士 + 刺客")
 
 	var bp := Battle.new()
 	root.add_child(bp)
 	bp.setup([{"job": "swordsman", "name": "剑士", "hp": 70, "max_hp": 70, "atk": 10,
 		"spd": 10, "range": 1}], rs.nodes[15])
-	_check(bp.units.size() == 4, "BOSS 战：剑士 + 3 个敌人（实际 %d）" % bp.units.size())
+	_check(bp.units.size() == 7, "BOSS 战：剑士 + 6 个敌人（实际 %d）" % bp.units.size())
 	var gen: Battle.UnitData = null
 	var bers: Battle.UnitData = null
 	for u in bp.units:
@@ -1169,8 +1172,8 @@ func _initialize() -> void:
 	root.add_child(squad)
 	squad.setup([{"job": "swordsman", "name": "剑士", "hp": 70, "max_hp": 70, "atk": 10,
 		"spd": 10, "range": 1}], rs.nodes[15])
-	_check(squad.units.size() == 4,
-		"关底是将军 + 狂战士 + 飞斧手（共 %d 个单位）" % squad.units.size())
+	_check(squad.units.size() == 7,
+		"关底是 6 个敌人（共 %d 个单位）" % squad.units.size())
 	var gen2: Battle.UnitData = squad.units[1]
 	var bers2: Battle.UnitData = squad.units[2]
 	_check(gen2.display == "哥布林将军" and gen2.max_hp == 110 and gen2.atk == 12
@@ -1182,6 +1185,16 @@ func _initialize() -> void:
 	_check(thrower2.display == "哥布林飞斧手" and thrower2.skill == "axe_throw"
 		and thrower2.attack_range == 3 and thrower2.max_hp == 60,
 		"飞斧手 60 血 / 射程 3 / 会「飞斧」")
+	var war_ok := 0
+	var thief_ok := false
+	for u in squad.units:
+		if u.display == "哥布林战士" and u.max_hp == 45 and u.atk == 5 and u.spd == 11:
+			war_ok += 1
+		if u.display == "哥布林刺客" and u.max_hp == 40 and u.skill == "rend" \
+				and u.dodge == 25:
+			thief_ok = true
+	_check(war_ok == 2, "两个哥布林战士（45 血 / 攻 5 / 速 11，实际 %d 个）" % war_ok)
+	_check(thief_ok, "哥布林刺客 40 血 / 会撕裂 / 25% 闪避")
 	var cells_ok := true
 	for i in squad.units.size():
 		for j in range(i + 1, squad.units.size()):
