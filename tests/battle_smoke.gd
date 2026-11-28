@@ -2134,6 +2134,7 @@ func _initialize() -> void:
 	shs.gold = 1000
 	shs.roll_shop()
 	_check(shs.shop_stock.size() == 6, "商店摆 6 件（实际 %d）" % shs.shop_stock.size())
+	_check(int(shs.SHOP_PRICE) == 120, "每件 120 金币（实际 %d）" % int(shs.SHOP_PRICE))
 	var uniq := {}
 	for id in shs.shop_stock:
 		uniq[String(id)] = true
@@ -2142,7 +2143,7 @@ func _initialize() -> void:
 	var first := String(shs.shop_stock[0])
 	var gold_before: int = shs.gold
 	_check(shs.shop_buy(first), "可以买下第一件")
-	_check(shs.gold == gold_before - 150, "买完扣 150 金币（%d → %d）" % [gold_before, shs.gold])
+	_check(shs.gold == gold_before - 120, "买完扣 120 金币（%d → %d）" % [gold_before, shs.gold])
 	_check(shs.has_treasure(first), "买到的宝物进背包")
 	_check(not shs.shop_buy(first), "同一件不能买第二次")
 	shs.shop_bought.clear()
@@ -2332,6 +2333,7 @@ func _initialize() -> void:
 	var band_shop := 0
 	var st2_shop := 0
 	var n_shop := 0
+	var st15_shop := 0
 	for s in range(600):
 		rs.reset(true)
 		if String(rs.nodes[0]["type"]) == "battle":
@@ -2340,6 +2342,11 @@ func _initialize() -> void:
 			boss_ok += 1
 		for n in rs.nodes:
 			var idx := int(n["index"])
+			# 第 15 站固定商店
+			if idx == int(rs.SHOP_STATION):
+				if String(n["type"]) == "shop":
+					st15_shop += 1
+				continue
 			# 一级普通战斗：第 1～4 站（索引 0～3）
 			if idx < int(rs.TIER1_STATIONS):
 				if bool(n.get("elite", false)):
@@ -2418,8 +2425,10 @@ func _initialize() -> void:
 	_check(band_battle > band_total / 8 and band_battle < band_total / 2
 		and band_event > 0 and band_chest > 0,
 		"第 6～9 站战斗 / 事件 / 宝箱都会出现（战斗 %d，共 %d）" % [band_battle, band_total])
+	_check(st15_shop == 600, "第 15 站固定是商店（%d / 600）" % st15_shop)
+	_check(int(rs.SHOP_STATION) == 14, "商店固定在第 15 站（索引 %d）" % int(rs.SHOP_STATION))
 	_check(out_band_battles == 0,
-		"第 15 站不会出现普通战斗（%d / %d）" % [out_band_battles, n_event + n_chest])
+		"第 15 站不会出现普通战斗（%d）" % out_band_battles)
 	_check(wolf_ok and wolf_nodes + recruit_nodes + boar_nodes == tier1_battles,
 		"一级普通战斗只有野狼 / 新兵 / 野猪（%d / %d / %d，共 %d）" % [
 			wolf_nodes, recruit_nodes, boar_nodes, tier1_battles])

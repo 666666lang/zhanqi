@@ -18,8 +18,9 @@ const GOLD_ELITE_MAX := 55
 const GOLD_ICON := "res://assets/ui/gold.png"
 
 # 商店：随机摆 6 件宝物，每件 150 金币
+const SHOP_STATION := 14          # 第 15 站固定是商店
 const SHOP_STOCK := 6
-const SHOP_PRICE := 150
+const SHOP_PRICE := 120
 const TAVERN_STATIONS := [4, 9]   # 第 5 站和第 10 站固定是酒馆
 
 # 职业表：剑士近战 1 格，弓手 5 格，法师 3 格且带溅射；行动范围都是 2 格。
@@ -433,6 +434,9 @@ func _build_nodes(random_encounters := true) -> Array:
 		elif TAVERN_STATIONS.has(i):
 			# 第 5 / 10 站固定是酒馆
 			_make_tavern(node)
+		elif i == SHOP_STATION:
+			# 第 15 站固定是商店（进 BOSS 前最后一个补给点）
+			_make_shop(node)
 		elif node["boss"]:
 			# 关底：哥布林将军（战吼 / 跳劈）+ 一只哥布林狂战士
 			node["kind"] = "goblins"
