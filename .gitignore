@@ -1,0 +1,13 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# 第三方参考副本（体积很大，运行时用不到；实际使用的是 addons/pixelfx_particles）
+vendor/
+
+# 临时文件 / 日志
+*.tmp
+_*.txt
+*.log
+Thumbs.db
+.DS_Store
