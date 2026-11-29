@@ -630,8 +630,7 @@ func _draw() -> void:
 		# 上下柔和压暗（渐隐，不切硬边），保证标题与提示可读
 		Art.gradient(self, Rect2(0, 0, W, 180),
 			Color(0.06, 0.03, 0.02, 0.58), Color(0.06, 0.03, 0.02, 0.0), 220)
-		Art.gradient(self, Rect2(0, H - 200, W, 200),
-			Color(0.06, 0.03, 0.02, 0.0), Color(0.06, 0.03, 0.02, 0.58), 220)
+
 	else:
 		Art.gradient(self, Rect2(0, 0, W, H), Color("10241b"), Color("040a07"), 56)
 		_draw_moon()
@@ -661,7 +660,6 @@ func _draw() -> void:
 	elif RunState.is_complete():
 		_draw_complete()
 	else:
-		_draw_hint()
 		_draw_reset()
 
 
