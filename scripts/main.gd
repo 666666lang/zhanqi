@@ -291,9 +291,10 @@ func _refresh_treasure_texs() -> void:
 
 ## 顶部两栏：左金币 + 回合信息；下面半透明宝物栏（大图标、无边框）。
 func _draw_top_bars(ci: CanvasItem) -> void:
-	ci.draw_rect(Rect2(0, 0, size.x, TOP_BAR_H), Color("1b120b"), true)
+	# 第一栏：柔和的蓝底
+	ci.draw_rect(Rect2(0, 0, size.x, TOP_BAR_H), Color("37566e"), true)
 	ci.draw_line(Vector2(0, TOP_BAR_H - 1.0), Vector2(size.x, TOP_BAR_H - 1.0),
-		Color("3a2a1c"), 1.5)
+		Color("5b7f99"), 1.5)
 
 	var gy := (TOP_BAR_H - 30.0) * 0.5
 	if _gold_tex != null:
@@ -303,10 +304,10 @@ func _draw_top_bars(ci: CanvasItem) -> void:
 	var head := "第 %d 回合" % maxi(1, battle.round_no)
 	if battle.current != null:
 		var cu := battle.current
-		var who := cu.display
+		var who := "%s　攻 %d" % [cu.display, cu.atk_now()]
 		if cu.team == 0 and cu.mana_max > 0:
 			who += "　气 %d/%d" % [cu.mana, cu.mana_max]
-		head += "　·　%s %d/%d" % [who, cu.hp, cu.max_hp]
+		head += "　·　%s　%d/%d" % [who, cu.hp, cu.max_hp]
 	Art.text(ci, Vector2(160, gy + 6.0), head, 15, Color(Art.CREAM, 0.92), true)
 
 	var y0 := TOP_BAR_H
