@@ -626,12 +626,12 @@ func _draw() -> void:
 	if _bg_map != null:
 		draw_texture_rect(_bg_map, Rect2(0, 0, W, H), false)
 		# 压暗一点，保证紫色 / 金色 UI 在浅色纸面上也看得清
-		draw_rect(Rect2(0, 0, W, H), Color(0.10, 0.06, 0.03, 0.34), true)
+		draw_rect(Rect2(0, 0, W, H), Color(0.14, 0.09, 0.04, 0.20), true)
 		# 上下柔和压暗（渐隐，不切硬边），保证标题与提示可读
 		Art.gradient(self, Rect2(0, 0, W, 180),
-			Color(0.06, 0.03, 0.02, 0.66), Color(0.06, 0.03, 0.02, 0.0), 220)
+			Color(0.06, 0.03, 0.02, 0.58), Color(0.06, 0.03, 0.02, 0.0), 220)
 		Art.gradient(self, Rect2(0, H - 200, W, 200),
-			Color(0.06, 0.03, 0.02, 0.0), Color(0.06, 0.03, 0.02, 0.66), 220)
+			Color(0.06, 0.03, 0.02, 0.0), Color(0.06, 0.03, 0.02, 0.58), 220)
 	else:
 		Art.gradient(self, Rect2(0, 0, W, H), Color("10241b"), Color("040a07"), 56)
 		_draw_moon()
@@ -855,10 +855,18 @@ func _draw_node(i: int) -> void:
 		_draw_banner(pos, r)
 		var title := "第 %d 站" % (i + 1)
 		var w := Art.measure(title, 13, true)
-		Art.text(self, pos + Vector2(-w * 0.5, -r - 34.0), title, 13, Art.GOLD, true)
+		_ink_text(pos + Vector2(-w * 0.5, -r - 34.0), title, 13, Art.GOLD, true)
 
 	if boss:
 		_draw_crown(pos + Vector2(0, -r - 14.0))
+
+
+## 羊皮纸浅底上用的文字：先画一层暗色描边，再画本色，保证对比度。
+func _ink_text(pos: Vector2, txt: String, size: int, col: Color, bold := false,
+		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0) -> void:
+	for off in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, 0)]:
+		Art.text(self, pos + off, txt, size, Color(0.10, 0.06, 0.02, 0.55), bold, align, width)
+	Art.text(self, pos, txt, size, col, bold, align, width)
 
 
 func _draw_banner(pos: Vector2, r: float) -> void:
@@ -892,8 +900,8 @@ func _draw_header() -> void:
 	var shown := mini(RunState.progress + 1, RunState.NODE_COUNT)
 	Art.text(self, Vector2(right - 320.0, 36), "第 %d / %d 站" % [shown, RunState.NODE_COUNT],
 		18, Art.GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 320)
-	Art.text(self, Vector2(right - 320.0, 68), "已通过 %d 站" % RunState.progress, 12,
-		Color("e6d6b4"), false, HORIZONTAL_ALIGNMENT_RIGHT, 320)
+	_ink_text(Vector2(right - 320.0, 68), "已通过 %d 站" % RunState.progress, 12,
+		Color("f8eccd"), false, HORIZONTAL_ALIGNMENT_RIGHT, 320)
 
 	# 金币
 	Art.treasure_icon(self, Vector2(right - 118.0, 14.0), Art.GOLD, RunState.GOLD_ICON)
@@ -904,7 +912,7 @@ func _draw_header() -> void:
 	var line: Array = []
 	for m in RunState.party_units():
 		line.append("%s Lv.%d %d/%d" % [m["name"], int(m["level"]), m["hp"], m["max_hp"]])
-	Art.text(self, Vector2(right - 560.0, 92), "   ".join(line), 11, Color("f4ead2"),
+	_ink_text(Vector2(right - 560.0, 92), "   ".join(line), 11, Color("fbf3e2"),
 		false, HORIZONTAL_ALIGNMENT_RIGHT, 560.0)
 
 	# 上一场打完的升级提示
@@ -915,15 +923,15 @@ func _draw_header() -> void:
 
 
 func _draw_hint() -> void:
-	Art.text(self, Vector2(0, 792), "点击发光的站点：进战斗，或进酒馆休息 / 招募", 12,
-		Color("efe2c4", 0.92), false, HORIZONTAL_ALIGNMENT_CENTER, W)
+	_ink_text(Vector2(0, 792), "点击发光的站点：进战斗，或进酒馆休息 / 招募", 12,
+		Color("f9f0d8", 0.96), false, HORIZONTAL_ALIGNMENT_CENTER, W)
 
 
 func _draw_reset() -> void:
 	var r := _reset_rect()
 	var hot := r.has_point(get_local_mouse_position())
-	Art.text(self, Vector2(r.position.x, r.position.y), "重新开始远征", 11,
-		Color("ff9a8a", 0.95 if hot else 0.7), false, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+	_ink_text(Vector2(r.position.x, r.position.y), "重新开始远征", 11,
+		Color("ffb8a8", 1.0 if hot else 0.88), false, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 
 
 # ---- 酒馆 ----
