@@ -3,14 +3,17 @@ extends Control
 ## 负责搭场景、接输入、编排演出，规则本身在 battle.gd。
 ## 战场放在 SubViewport 里，由 CameraRig 跟随行动单位并支持滚轮缩放；HUD 独立于摄像机。
 
-const BOARD_VIEW := Rect2(20, 20, 1560, 860)
+const BOARD_VIEW := Rect2(18, 112, 1564, 770)   # 顶部两栏（46 + 58）下面放棋盘
+const TOP_BAR_H := 46.0
+const TREASURE_BAR_H := 58.0
+const TOP_BAR_ALPHA := 0.34
+const TREASURE_ICON := 42.0
 const FOOT_OFFSET := Vector2(0, 18)
 var _crit_popup_shown := false   # 这一击是否已经弹过暴击数字
 
 var battle: Battle
 var board: Board
 var overlay: Overlay
-var frame: BoardFrame
 var viewport: SubViewport
 var world: Node2D
 var camera: CameraRig
@@ -32,6 +35,9 @@ var _bars_alpha := 1.0                 # 红蓝条的整体透明度（镜头一
 var _any_moving := false               # 是否有单位正在走位
 var _menu_rects: Array = []           # [{rect, action}]
 var _end_rect := Rect2()              # 结束回合按钮
+
+var _gold_tex: Texture2D = null
+var _treasure_tex: Dictionary = {}
 
 var _bg: ImageTexture
 var _glow: ImageTexture
@@ -91,6 +97,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_make_textures()
 	_make_world()
+	if ResourceLoader.exists(RunState.GOLD_ICON):
+		_gold_tex = load(RunState.GOLD_ICON)
+	_refresh_treasure_texs()
 
 	battle = Battle.new()
 	add_child(battle)
@@ -105,11 +114,6 @@ func _ready() -> void:
 	var lead := battle.team_units(0)[0]
 	camera.setup(board.span(), BOARD_VIEW.size,
 		board.cell_center(lead.cell) + FOOT_OFFSET)
-
-	frame = BoardFrame.new()
-	frame.position = BOARD_VIEW.position
-	frame.size = BOARD_VIEW.size
-	add_child(frame)
 
 	overlay = Overlay.new()
 	add_child(overlay)
@@ -275,8 +279,28 @@ func _world_to_screen(pos: Vector2) -> Vector2:
 	return BOARD_VIEW.position + (pos - center) * zoom + BOARD_VIEW.size * 0.5
 
 
-func draw_battle_ui(ci: CanvasItem) -> void:
-	# 顶部：回合数 / 当前单位
+## 缓存宝物图标贴图（无边框直接画）。
+func _refresh_treasure_texs() -> void:
+	for id in RunState.treasures:
+		var key := String(id)
+		if _treasure_tex.has(key):
+			continue
+		var path := String(RunState.TREASURES.get(key, {}).get("icon", ""))
+		if path != "" and ResourceLoader.exists(path):
+			_treasure_tex[key] = load(path)
+
+
+## 顶部两栏：左金币 + 回合信息；下面半透明宝物栏（大图标、无边框）。
+func _draw_top_bars(ci: CanvasItem) -> void:
+	ci.draw_rect(Rect2(0, 0, size.x, TOP_BAR_H), Color("1b120b"), true)
+	ci.draw_line(Vector2(0, TOP_BAR_H - 1.0), Vector2(size.x, TOP_BAR_H - 1.0),
+		Color("3a2a1c"), 1.5)
+
+	var gy := (TOP_BAR_H - 30.0) * 0.5
+	if _gold_tex != null:
+		ci.draw_texture_rect(_gold_tex, Rect2(22, gy, 30, 30), false)
+	Art.text(ci, Vector2(60, gy + 3.0), "%d" % RunState.gold, 20, Art.GOLD, true)
+
 	var head := "第 %d 回合" % maxi(1, battle.round_no)
 	if battle.current != null:
 		var cu := battle.current
@@ -284,20 +308,26 @@ func draw_battle_ui(ci: CanvasItem) -> void:
 		if cu.team == 0 and cu.mana_max > 0:
 			who += "　气 %d/%d" % [cu.mana, cu.mana_max]
 		head += "　·　%s %d/%d" % [who, cu.hp, cu.max_hp]
-	Art.text(ci, Vector2(52, 40), head, 15, Color(Art.CREAM, 0.9), true)
+	Art.text(ci, Vector2(160, gy + 6.0), head, 15, Color(Art.CREAM, 0.92), true)
 
-	# 右上角金币
-	Art.treasure_icon(ci, Vector2(size.x - 118.0, 26.0), Art.GOLD, RunState.GOLD_ICON)
-	Art.text(ci, Vector2(size.x - 300.0, 16.0), "%d" % RunState.gold, 17, Art.GOLD, true,
-		HORIZONTAL_ALIGNMENT_RIGHT, 172.0)
+	var y0 := TOP_BAR_H
+	ci.draw_rect(Rect2(0, y0, size.x, TREASURE_BAR_H), Color(0.10, 0.06, 0.03, TOP_BAR_ALPHA), true)
+	ci.draw_line(Vector2(0, y0 + TREASURE_BAR_H - 1.0),
+		Vector2(size.x, y0 + TREASURE_BAR_H - 1.0), Color(0.06, 0.03, 0.02, 0.30), 1.5)
 
-	# 已获得的宝物图标
-	var tx := 52.0
+	_refresh_treasure_texs()
+	var x := 22.0
+	var y := y0 + (TREASURE_BAR_H - TREASURE_ICON) * 0.5
 	for id in RunState.treasures:
-		var info: Dictionary = RunState.TREASURES.get(String(id), {})
-		Art.treasure_icon(ci, Vector2(tx + 13.0, 72.0),
-			Color(String(info.get("color", "f06a80"))), String(info.get("icon", "")))
-		tx += 32.0
+		var key := String(id)
+		if _treasure_tex.has(key):
+			ci.draw_texture_rect(_treasure_tex[key],
+				Rect2(Vector2(x, y), Vector2(TREASURE_ICON, TREASURE_ICON)), false)
+		x += TREASURE_ICON + 10.0
+
+
+func draw_battle_ui(ci: CanvasItem) -> void:
+	_draw_top_bars(ci)
 
 	# 每个角色头顶：红条=血，蓝条=气
 	for u in battle.units:
