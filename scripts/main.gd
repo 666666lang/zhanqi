@@ -6,7 +6,7 @@ extends Control
 const BOARD_VIEW := Rect2(18, 100, 1564, 782)   # 顶部两栏（46 + 54）下面放棋盘
 const TOP_BAR_H := 46.0
 const TREASURE_BAR_H := 54.0
-const TOP_BAR_ALPHA := 0.34
+const TOP_BAR_ALPHA := 0.50
 const TREASURE_ICON := 40.0
 const FOOT_OFFSET := Vector2(0, 18)
 var _crit_popup_shown := false   # 这一击是否已经弹过暴击数字
@@ -311,7 +311,8 @@ func _draw_top_bars(ci: CanvasItem) -> void:
 	Art.text(ci, Vector2(160, gy + 6.0), head, 15, Color(Art.CREAM, 0.92), true)
 
 	var y0 := TOP_BAR_H
-	ci.draw_rect(Rect2(0, y0, size.x, TREASURE_BAR_H), Color(0.10, 0.06, 0.03, TOP_BAR_ALPHA), true)
+	ci.draw_rect(Rect2(0, y0, size.x, TREASURE_BAR_H),
+		Color(0.62, 0.48, 0.32, TOP_BAR_ALPHA), true)
 
 
 	_refresh_treasure_texs()
