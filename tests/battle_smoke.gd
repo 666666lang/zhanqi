@@ -686,7 +686,7 @@ func _initialize() -> void:
 	], {"kind": "goblins", "name": "测试", "units": [
 		{"kind": "goblin_recruit", "name": "新兵", "hp": 55, "atk": 5, "spd": 9,
 			"range": 1, "count": 1, "cell": [20, 12]},
-		{"kind": "wolf_rider", "name": "狼骑兵", "hp": int(rs.RIDER_HP), "atk": 11, "spd": 12,
+		{"kind": "wolf_rider", "name": "狼骑兵", "hp": int(rs.RIDER_HP), "atk": int(rs.RIDER_ATK), "spd": 12,
 			"range": 1, "count": 1, "cell": [22, 12]},
 	]})
 	var cr_sw: Battle.UnitData = critb.units[0]
@@ -742,7 +742,7 @@ func _initialize() -> void:
 				e2stations[ei] = int(e2stations.get(ei, 0)) + 1
 				if ei < 5 or ei > 8:
 					e2ok = false
-				if int(n["hp"]) != int(rs.RIDER_HP) or int(n["atk"]) != 11 \
+				if int(n["hp"]) != int(rs.RIDER_HP) or int(n["atk"]) != int(rs.RIDER_ATK) \
 						or int(n["spd"]) != 12:
 					e2ok = false
 				if (n["units"] as Array).size() != 2:
@@ -773,8 +773,8 @@ func _initialize() -> void:
 		if u.kind == "wolf":
 			wwolves.append(u)
 	_check(wrider.kind == "wolf_rider" and wrider.max_hp == int(rs.RIDER_HP) \
-		and wrider.atk == 11
-		and wrider.spd == 12, "狼骑兵 80 血 / 攻 11 / 速 12")
+		and wrider.atk == int(rs.RIDER_ATK) and wrider.spd == 12,
+		"狼骑兵 %d 血 / 攻 %d / 速 12" % [int(rs.RIDER_HP), int(rs.RIDER_ATK)])
 	_check(wwolves.size() == 3, "带 3 条狼（实际 %d）" % wwolves.size())
 	_check(wrider.dodge == 15, "狼骑兵 15%% 闪避（实际 %d%%）" % wrider.dodge)
 	_check(wwolves[0].dodge == 15, "狼 15%% 闪避（实际 %d%%）" % wwolves[0].dodge)

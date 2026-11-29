@@ -46,7 +46,7 @@ const ELITE2_STATIONS := [5, 6, 7, 8]  # 二级精英：第 6～9 站
 
 # 二级精英：哥布林狼骑兵 + 3 条狼
 const RIDER_HP := 80
-const RIDER_ATK := 11
+const RIDER_ATK := 9
 const RIDER_SPD := 12
 const RIDER_XP := 36
 const HOWL_ATK := 2               # 嚎叫：范围内狼 +2 攻
