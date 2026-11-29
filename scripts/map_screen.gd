@@ -819,9 +819,10 @@ func _draw_node(i: int) -> void:
 		if _tavern_tex != null:
 			# 酒馆：手绘酒杯（按原图比例缩放，别拉扁），无边框无底
 			var tex_size := _tavern_tex.get_size()
-			var ratio := tex_size.y / maxf(1.0, tex_size.x)
-			var tw := r * 2.6
-			var th := tw * ratio
+			var longest := maxf(tex_size.x, tex_size.y)
+			var k := (r * 2.6) / maxf(1.0, longest)
+			var tw := tex_size.x * k
+			var th := tex_size.y * k
 			var t_col := Color(1, 1, 1, 1.0) if not cleared else Color(1, 1, 1, 0.45)
 			draw_texture_rect(_tavern_tex,
 				Rect2(pos - Vector2(tw, th) * 0.5, Vector2(tw, th)), false, t_col)
