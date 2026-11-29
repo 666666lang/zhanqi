@@ -8,12 +8,14 @@ const ROUTE_Y := 466.0
 const MARGIN_X := 92.0
 const WAVE := 34.0
 const MAP_BG_PATH := "res://assets/ui/map_bg.png"
+const EVENT_MARK_PATH := "res://assets/ui/event_mark.png"
 const TOP_BAR_H := 46.0          # 顶部第一栏：金币
 const TREASURE_BAR_H := 58.0     # 顶部第二栏：宝物
 const TOP_BAR_ALPHA := 0.50      # 宝物栏遮罩透明度（无底色）
 const TREASURE_ICON := 42.0      # 宝物图标尺寸（比之前大，无边框）
 var _bg_map: Texture2D = null
 var _gold_tex: Texture2D = null
+var _event_tex: Texture2D = null
 var _treasure_tex: Dictionary = {}
 const NODE_R := 24.0
 const BOSS_R := 31.0
@@ -50,6 +52,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if ResourceLoader.exists(RunState.GOLD_ICON):
 		_gold_tex = load(RunState.GOLD_ICON)
+	if ResourceLoader.exists(EVENT_MARK_PATH):
+		_event_tex = load(EVENT_MARK_PATH)
 	_refresh_treasure_texs()
 
 
@@ -853,10 +857,16 @@ func _draw_node(i: int) -> void:
 		var side := r * 1.86
 		Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
 			10.0, fill, ring, 2.5)
-		var glyph := "?"
-		var gw := Art.measure(glyph, 16, true)
-		var e_col := Color("d9c7a3") if not cleared else glyph_col
-		Art.text(self, pos + Vector2(-gw * 0.5, -11.0), glyph, 16, e_col, true)
+		if _event_tex != null:
+			var gs := side * 0.66
+			var e_col := Color("e8d6ad") if not cleared else Color(Art.GOLD, 0.9)
+			draw_texture_rect(_event_tex,
+				Rect2(pos - Vector2(gs, gs) * 0.5, Vector2(gs, gs)), false, e_col)
+		else:
+			var glyph := "?"
+			var gw := Art.measure(glyph, 16, true)
+			var e_col2 := Color("d9c7a3") if not cleared else glyph_col
+			Art.text(self, pos + Vector2(-gw * 0.5, -11.0), glyph, 16, e_col2, true)
 	else:
 		Art.circle(self, pos, r, fill, 2.5, ring, 36)
 		var label := str(i + 1)
