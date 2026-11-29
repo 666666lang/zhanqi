@@ -7,6 +7,8 @@ const H := 900.0
 const ROUTE_Y := 466.0
 const MARGIN_X := 92.0
 const WAVE := 34.0
+const MAP_BG_PATH := "res://assets/ui/map_bg.png"
+var _bg_map: Texture2D = null
 const NODE_R := 24.0
 const BOSS_R := 31.0
 
@@ -36,6 +38,9 @@ func _ready() -> void:
 	_make_halo()
 	_make_trees()
 
+	# 地图背景：羊皮纸
+	if ResourceLoader.exists(MAP_BG_PATH):
+		_bg_map = load(MAP_BG_PATH)
 
 func _make_halo() -> void:
 	var n := 128
@@ -617,16 +622,25 @@ func _activate_current() -> void:
 # ---- 绘制 ----
 
 func _draw() -> void:
-	# 夜色森林：深绿渐变 + 月 + 树影 + 地面薄雾
-	Art.gradient(self, Rect2(0, 0, W, H), Color("10241b"), Color("040a07"), 56)
-	_draw_moon()
-	_draw_forest_back()
-	_draw_fog()
+	# 羊皮纸地图底
+	if _bg_map != null:
+		draw_texture_rect(_bg_map, Rect2(0, 0, W, H), false)
+		# 压暗一点，保证紫色 / 金色 UI 在浅色纸面上也看得清
+		draw_rect(Rect2(0, 0, W, H), Color(0.10, 0.06, 0.03, 0.34), true)
+		# 上下柔和压暗（渐隐，不切硬边），保证标题与提示可读
+		Art.gradient(self, Rect2(0, 0, W, 180),
+			Color(0.06, 0.03, 0.02, 0.66), Color(0.06, 0.03, 0.02, 0.0), 220)
+		Art.gradient(self, Rect2(0, H - 200, W, 200),
+			Color(0.06, 0.03, 0.02, 0.0), Color(0.06, 0.03, 0.02, 0.66), 220)
+	else:
+		Art.gradient(self, Rect2(0, 0, W, H), Color("10241b"), Color("040a07"), 56)
+		_draw_moon()
+		_draw_forest_back()
+		_draw_fog()
 	_draw_glow()
 	_draw_embers()
 	_draw_path()
 	_draw_nodes()
-	_draw_forest_front()
 	_draw_header()
 	_draw_treasure_bar()
 
@@ -879,7 +893,7 @@ func _draw_header() -> void:
 	Art.text(self, Vector2(right - 320.0, 36), "第 %d / %d 站" % [shown, RunState.NODE_COUNT],
 		18, Art.GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 320)
 	Art.text(self, Vector2(right - 320.0, 68), "已通过 %d 站" % RunState.progress, 12,
-		Art.MUTED, false, HORIZONTAL_ALIGNMENT_RIGHT, 320)
+		Color("e6d6b4"), false, HORIZONTAL_ALIGNMENT_RIGHT, 320)
 
 	# 金币
 	Art.treasure_icon(self, Vector2(right - 118.0, 14.0), Art.GOLD, RunState.GOLD_ICON)
@@ -890,7 +904,7 @@ func _draw_header() -> void:
 	var line: Array = []
 	for m in RunState.party_units():
 		line.append("%s Lv.%d %d/%d" % [m["name"], int(m["level"]), m["hp"], m["max_hp"]])
-	Art.text(self, Vector2(right - 560.0, 92), "   ".join(line), 11, Art.CREAM,
+	Art.text(self, Vector2(right - 560.0, 92), "   ".join(line), 11, Color("f4ead2"),
 		false, HORIZONTAL_ALIGNMENT_RIGHT, 560.0)
 
 	# 上一场打完的升级提示
@@ -902,14 +916,14 @@ func _draw_header() -> void:
 
 func _draw_hint() -> void:
 	Art.text(self, Vector2(0, 792), "点击发光的站点：进战斗，或进酒馆休息 / 招募", 12,
-		Color(Art.MUTED, 0.8), false, HORIZONTAL_ALIGNMENT_CENTER, W)
+		Color("efe2c4", 0.92), false, HORIZONTAL_ALIGNMENT_CENTER, W)
 
 
 func _draw_reset() -> void:
 	var r := _reset_rect()
 	var hot := r.has_point(get_local_mouse_position())
 	Art.text(self, Vector2(r.position.x, r.position.y), "重新开始远征", 11,
-		Color(Art.CRIMSON, 0.75 if hot else 0.45), false, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
+		Color("ff9a8a", 0.95 if hot else 0.7), false, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
 
 
 # ---- 酒馆 ----
