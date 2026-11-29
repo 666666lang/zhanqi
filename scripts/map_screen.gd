@@ -628,8 +628,7 @@ func _draw() -> void:
 		# 压暗一点，保证紫色 / 金色 UI 在浅色纸面上也看得清
 		draw_rect(Rect2(0, 0, W, H), Color(0.14, 0.09, 0.04, 0.20), true)
 		# 上下柔和压暗（渐隐，不切硬边），保证标题与提示可读
-		Art.gradient(self, Rect2(0, 0, W, 180),
-			Color(0.06, 0.03, 0.02, 0.58), Color(0.06, 0.03, 0.02, 0.0), 220)
+
 
 	else:
 		Art.gradient(self, Rect2(0, 0, W, H), Color("10241b"), Color("040a07"), 56)
@@ -894,31 +893,11 @@ func _draw_treasure_bar() -> void:
 
 
 func _draw_header() -> void:
+	# 顶部只保留金币；站数 / 队伍状态这类文字先去掉（羊皮纸保持干净）
 	var right := W - 60.0
-	var shown := mini(RunState.progress + 1, RunState.NODE_COUNT)
-	Art.text(self, Vector2(right - 320.0, 36), "第 %d / %d 站" % [shown, RunState.NODE_COUNT],
-		18, Art.GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 320)
-	_ink_text(Vector2(right - 320.0, 68), "已通过 %d 站" % RunState.progress, 12,
-		Color("f8eccd"), false, HORIZONTAL_ALIGNMENT_RIGHT, 320)
-
-	# 金币
-	Art.treasure_icon(self, Vector2(right - 118.0, 14.0), Art.GOLD, RunState.GOLD_ICON)
-	Art.text(self, Vector2(right - 300.0, 4.0), "%d" % RunState.gold, 17, Art.GOLD, true,
+	Art.treasure_icon(self, Vector2(right - 118.0, 26.0), Art.GOLD, RunState.GOLD_ICON)
+	Art.text(self, Vector2(right - 300.0, 16.0), "%d" % RunState.gold, 17, Art.GOLD, true,
 		HORIZONTAL_ALIGNMENT_RIGHT, 172.0)
-
-	# 队伍状态（跨战斗保留）
-	var line: Array = []
-	for m in RunState.party_units():
-		line.append("%s Lv.%d %d/%d" % [m["name"], int(m["level"]), m["hp"], m["max_hp"]])
-	_ink_text(Vector2(right - 560.0, 92), "   ".join(line), 11, Color("fbf3e2"),
-		false, HORIZONTAL_ALIGNMENT_RIGHT, 560.0)
-
-	# 上一场打完的升级提示
-	if not RunState.last_level_ups.is_empty():
-		Art.text(self, Vector2(right - 560.0, 112),
-			"升级！" + "   ".join(RunState.last_level_ups), 11, Art.GOLD,
-			false, HORIZONTAL_ALIGNMENT_RIGHT, 560.0)
-
 
 func _draw_hint() -> void:
 	_ink_text(Vector2(0, 792), "点击发光的站点：进战斗，或进酒馆休息 / 招募", 12,
