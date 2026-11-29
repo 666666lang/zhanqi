@@ -905,8 +905,11 @@ func _draw_crown(c: Vector2) -> void:
 
 ## 顶部栏：第一栏左侧显示金币，第二栏半透明放已获得的宝物（大图标、无边框）。
 func _draw_top_bars() -> void:
+	# 第一栏：实心深色底（不透明），金币看得清
 	var bar1 := Rect2(0, 0, W, TOP_BAR_H)
-	draw_rect(bar1, Color(0.10, 0.06, 0.03, TOP_BAR_ALPHA * 0.85), true)
+	draw_rect(bar1, Color("1b120b"), true)
+	draw_line(Vector2(0, TOP_BAR_H - 1.0), Vector2(W, TOP_BAR_H - 1.0),
+		Color("3a2a1c"), 1.5)
 
 	# 金币（左侧）
 	var gy := (TOP_BAR_H - 30.0) * 0.5
