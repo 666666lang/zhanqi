@@ -789,9 +789,13 @@ func _draw_node(i: int) -> void:
 	var tavern := _is_tavern(i)
 	var elite := _is_elite(i)
 
-	Art.ellipse(self, pos + Vector2(0, r * 0.8), r * 0.95, r * 0.3, Color(0, 0, 0, 0.35))
+	# 事件节点是纯墨迹，不需要落地阴影
+	if not (_is_event(i) and _event_tex != null):
+		Art.ellipse(self, pos + Vector2(0, r * 0.8), r * 0.95, r * 0.3, Color(0, 0, 0, 0.35))
 
-	if current:
+	# 事件节点是纯墨迹：不加描边圈（靠底下的光晕 + 旗帜 + 站名标识当前站）
+	var ink_only := _is_event(i) and _event_tex != null
+	if current and not ink_only:
 		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 		Art.circle(self, pos, r + 6.0 + pulse * 4.0, Color(0, 0, 0, 0.0), 2.5,
 			Color(Art.PURPLE_SOFT, 0.45 + 0.3 * pulse), 40)
@@ -853,16 +857,16 @@ func _draw_node(i: int) -> void:
 		var gw := Art.measure(glyph, 14, true)
 		Art.text(self, pos + Vector2(-gw * 0.5, -8.0), glyph, 14, e_glyph, true)
 	elif _is_event(i):
-		# 事件：圆角方块 + 「?」，进去之前不知道是哪张卡
-		var side := r * 1.86
-		Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
-			10.0, fill, ring, 2.5)
+		# 事件：只有毛笔问号（无边框、无底），像画在羊皮纸上
 		if _event_tex != null:
-			var gs := side * 0.66
-			var e_col := Color("e8d6ad") if not cleared else Color(Art.GOLD, 0.9)
+			var gs := r * 2.0
+			var e_col := Color(1, 1, 1, 1.0) if not cleared else Color(1, 1, 1, 0.45)
 			draw_texture_rect(_event_tex,
 				Rect2(pos - Vector2(gs, gs) * 0.5, Vector2(gs, gs)), false, e_col)
 		else:
+			var side := r * 1.86
+			Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
+				10.0, fill, ring, 2.5)
 			var glyph := "?"
 			var gw := Art.measure(glyph, 16, true)
 			var e_col2 := Color("d9c7a3") if not cleared else glyph_col
