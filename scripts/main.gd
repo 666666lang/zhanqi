@@ -5,7 +5,7 @@ extends Control
 
 const BOARD_VIEW := Rect2(18, 112, 1564, 770)   # 顶部两栏（46 + 58）下面放棋盘
 const TOP_BAR_H := 46.0
-const TREASURE_BAR_H := 58.0
+const TREASURE_BAR_H := 66.0
 const TOP_BAR_ALPHA := 0.34
 const TREASURE_ICON := 42.0
 const FOOT_OFFSET := Vector2(0, 18)
@@ -312,8 +312,7 @@ func _draw_top_bars(ci: CanvasItem) -> void:
 
 	var y0 := TOP_BAR_H
 	ci.draw_rect(Rect2(0, y0, size.x, TREASURE_BAR_H), Color(0.10, 0.06, 0.03, TOP_BAR_ALPHA), true)
-	ci.draw_line(Vector2(0, y0 + TREASURE_BAR_H - 1.0),
-		Vector2(size.x, y0 + TREASURE_BAR_H - 1.0), Color(0.06, 0.03, 0.02, 0.30), 1.5)
+
 
 	_refresh_treasure_texs()
 	var x := 22.0
