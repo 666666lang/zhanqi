@@ -304,10 +304,12 @@ func _draw_top_bars(ci: CanvasItem) -> void:
 	var head := "第 %d 回合" % maxi(1, battle.round_no)
 	if battle.current != null:
 		var cu := battle.current
-		var who := "%s　攻 %d" % [cu.display, cu.atk_now()]
+		# 顺序：血 → 气 → 攻
+		var who := "%s　血 %d/%d" % [cu.display, cu.hp, cu.max_hp]
 		if cu.team == 0 and cu.mana_max > 0:
 			who += "　气 %d/%d" % [cu.mana, cu.mana_max]
-		head += "　·　%s　%d/%d" % [who, cu.hp, cu.max_hp]
+		who += "　攻 %d" % cu.atk_now()
+		head += "　·　" + who
 	Art.text(ci, Vector2(160, gy + 6.0), head, 15, Color(Art.CREAM, 0.92), true)
 
 	var y0 := TOP_BAR_H
