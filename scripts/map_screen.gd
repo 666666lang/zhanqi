@@ -793,9 +793,7 @@ func _draw_node(i: int) -> void:
 	var tavern := _is_tavern(i)
 	var elite := _is_elite(i)
 
-	# 事件节点是纯墨迹，不需要落地阴影
-	if not (_is_event(i) and _event_tex != null):
-		Art.ellipse(self, pos + Vector2(0, r * 0.8), r * 0.95, r * 0.3, Color(0, 0, 0, 0.35))
+	# 地图图标不再画落地阴影
 
 	# 事件节点是纯墨迹：不加描边圈（靠底下的光晕 + 旗帜 + 站名标识当前站）
 	var ink_only := (_is_event(i) and _event_tex != null) \
