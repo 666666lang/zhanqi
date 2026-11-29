@@ -10,7 +10,7 @@ const WAVE := 34.0
 const MAP_BG_PATH := "res://assets/ui/map_bg.png"
 const TOP_BAR_H := 46.0          # 顶部第一栏：金币
 const TREASURE_BAR_H := 58.0     # 顶部第二栏：宝物
-const TOP_BAR_ALPHA := 0.34      # 顶部两栏的半透明底色
+const TOP_BAR_ALPHA := 0.50      # 宝物栏遮罩透明度（无底色）
 const TREASURE_ICON := 42.0      # 宝物图标尺寸（比之前大，无边框）
 var _bg_map: Texture2D = null
 var _gold_tex: Texture2D = null
@@ -918,11 +918,9 @@ func _draw_top_bars() -> void:
 	var gtxt := "%d" % RunState.gold
 	_ink_text(Vector2(62, gy + 3.0), gtxt, 20, Art.GOLD, true)
 
-	# 第二栏：半透明宝物条
+	# 第二栏：50% 的纯遮罩（没有底色），宝物直接摆上去
 	var bar2 := Rect2(0, TOP_BAR_H, W, TREASURE_BAR_H)
-	draw_rect(bar2, Color(0.10, 0.06, 0.03, TOP_BAR_ALPHA), true)
-	draw_line(Vector2(0, TOP_BAR_H + TREASURE_BAR_H - 1.0),
-		Vector2(W, TOP_BAR_H + TREASURE_BAR_H - 1.0), Color(0.06, 0.03, 0.02, 0.30), 1.5)
+	draw_rect(bar2, Color(0, 0, 0, TOP_BAR_ALPHA), true)
 
 	_refresh_treasure_texs()
 	var x := 24.0

@@ -311,8 +311,9 @@ func _draw_top_bars(ci: CanvasItem) -> void:
 	Art.text(ci, Vector2(160, gy + 6.0), head, 15, Color(Art.CREAM, 0.92), true)
 
 	var y0 := TOP_BAR_H
+	# 纯遮罩：没有底色，只是 50% 的压暗层
 	ci.draw_rect(Rect2(0, y0, size.x, TREASURE_BAR_H),
-		Color(0.62, 0.48, 0.32, TOP_BAR_ALPHA), true)
+		Color(0, 0, 0, TOP_BAR_ALPHA), true)
 
 
 	_refresh_treasure_texs()
