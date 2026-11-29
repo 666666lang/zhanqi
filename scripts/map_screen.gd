@@ -8,7 +8,13 @@ const ROUTE_Y := 466.0
 const MARGIN_X := 92.0
 const WAVE := 34.0
 const MAP_BG_PATH := "res://assets/ui/map_bg.png"
+const TOP_BAR_H := 46.0          # 顶部第一栏：金币
+const TREASURE_BAR_H := 58.0     # 顶部第二栏：宝物
+const TOP_BAR_ALPHA := 0.34      # 顶部两栏的半透明底色
+const TREASURE_ICON := 42.0      # 宝物图标尺寸（比之前大，无边框）
 var _bg_map: Texture2D = null
+var _gold_tex: Texture2D = null
+var _treasure_tex: Dictionary = {}
 const NODE_R := 24.0
 const BOSS_R := 31.0
 
@@ -41,6 +47,21 @@ func _ready() -> void:
 	# 地图背景：羊皮纸
 	if ResourceLoader.exists(MAP_BG_PATH):
 		_bg_map = load(MAP_BG_PATH)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists(RunState.GOLD_ICON):
+		_gold_tex = load(RunState.GOLD_ICON)
+	_refresh_treasure_texs()
+
+
+## 缓存已获得宝物的图标贴图（画的时候直接用，不带边框）。
+func _refresh_treasure_texs() -> void:
+	for id in RunState.treasures:
+		var key := String(id)
+		if _treasure_tex.has(key):
+			continue
+		var path := String(RunState.TREASURES.get(key, {}).get("icon", ""))
+		if path != "" and ResourceLoader.exists(path):
+			_treasure_tex[key] = load(path)
 
 func _make_halo() -> void:
 	var n := 128
@@ -639,8 +660,7 @@ func _draw() -> void:
 	_draw_embers()
 	_draw_path()
 	_draw_nodes()
-	_draw_header()
-	_draw_treasure_bar()
+	_draw_top_bars()
 
 	if RunState.pending_promotion >= 0:
 		_draw_promo_panel()
@@ -883,21 +903,33 @@ func _draw_crown(c: Vector2) -> void:
 	]), Art.GOLD, Art.INK, 1.8)
 
 
-func _draw_treasure_bar() -> void:
-	var x := 60.0
+## 顶部栏：第一栏左侧显示金币，第二栏半透明放已获得的宝物（大图标、无边框）。
+func _draw_top_bars() -> void:
+	var bar1 := Rect2(0, 0, W, TOP_BAR_H)
+	draw_rect(bar1, Color(0.10, 0.06, 0.03, TOP_BAR_ALPHA * 0.85), true)
+
+	# 金币（左侧）
+	var gy := (TOP_BAR_H - 30.0) * 0.5
+	if _gold_tex != null:
+		draw_texture_rect(_gold_tex, Rect2(24, gy, 30, 30), false)
+	var gtxt := "%d" % RunState.gold
+	_ink_text(Vector2(62, gy + 3.0), gtxt, 20, Art.GOLD, true)
+
+	# 第二栏：半透明宝物条
+	var bar2 := Rect2(0, TOP_BAR_H, W, TREASURE_BAR_H)
+	draw_rect(bar2, Color(0.10, 0.06, 0.03, TOP_BAR_ALPHA), true)
+	draw_line(Vector2(0, TOP_BAR_H + TREASURE_BAR_H - 1.0),
+		Vector2(W, TOP_BAR_H + TREASURE_BAR_H - 1.0), Color(0.06, 0.03, 0.02, 0.30), 1.5)
+
+	_refresh_treasure_texs()
+	var x := 24.0
+	var y := TOP_BAR_H + (TREASURE_BAR_H - TREASURE_ICON) * 0.5
 	for id in RunState.treasures:
-		var info: Dictionary = RunState.TREASURES.get(String(id), {})
-		Art.treasure_icon(self, Vector2(x + 13.0, 15.0),
-			Color(String(info.get("color", "f06a80"))), String(info.get("icon", "")))
-		x += 32.0
-
-
-func _draw_header() -> void:
-	# 顶部只保留金币；站数 / 队伍状态这类文字先去掉（羊皮纸保持干净）
-	var right := W - 60.0
-	Art.treasure_icon(self, Vector2(right - 118.0, 26.0), Art.GOLD, RunState.GOLD_ICON)
-	Art.text(self, Vector2(right - 300.0, 16.0), "%d" % RunState.gold, 17, Art.GOLD, true,
-		HORIZONTAL_ALIGNMENT_RIGHT, 172.0)
+		var key := String(id)
+		if _treasure_tex.has(key):
+			draw_texture_rect(_treasure_tex[key],
+				Rect2(Vector2(x, y), Vector2(TREASURE_ICON, TREASURE_ICON)), false)
+		x += TREASURE_ICON + 10.0
 
 func _draw_hint() -> void:
 	_ink_text(Vector2(0, 792), "点击发光的站点：进战斗，或进酒馆休息 / 招募", 12,
