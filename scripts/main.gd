@@ -3,11 +3,11 @@ extends Control
 ## 负责搭场景、接输入、编排演出，规则本身在 battle.gd。
 ## 战场放在 SubViewport 里，由 CameraRig 跟随行动单位并支持滚轮缩放；HUD 独立于摄像机。
 
-const BOARD_VIEW := Rect2(18, 112, 1564, 770)   # 顶部两栏（46 + 58）下面放棋盘
+const BOARD_VIEW := Rect2(18, 106, 1564, 776)   # 顶部两栏（46 + 60）下面放棋盘
 const TOP_BAR_H := 46.0
-const TREASURE_BAR_H := 66.0
+const TREASURE_BAR_H := 60.0
 const TOP_BAR_ALPHA := 0.34
-const TREASURE_ICON := 42.0
+const TREASURE_ICON := 40.0
 const FOOT_OFFSET := Vector2(0, 18)
 var _crit_popup_shown := false   # 这一击是否已经弹过暴击数字
 
