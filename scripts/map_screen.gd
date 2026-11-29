@@ -9,6 +9,7 @@ const MARGIN_X := 92.0
 const WAVE := 34.0
 const MAP_BG_PATH := "res://assets/ui/map_bg.png"
 const EVENT_MARK_PATH := "res://assets/ui/event_mark.png"
+const TAVERN_MARK_PATH := "res://assets/ui/tavern_mark.png"
 const TOP_BAR_H := 46.0          # 顶部第一栏：金币
 const TREASURE_BAR_H := 58.0     # 顶部第二栏：宝物
 const TOP_BAR_ALPHA := 0.50      # 宝物栏遮罩透明度（无底色）
@@ -16,6 +17,7 @@ const TREASURE_ICON := 42.0      # 宝物图标尺寸（比之前大，无边框
 var _bg_map: Texture2D = null
 var _gold_tex: Texture2D = null
 var _event_tex: Texture2D = null
+var _tavern_tex: Texture2D = null
 var _treasure_tex: Dictionary = {}
 const NODE_R := 24.0
 const BOSS_R := 31.0
@@ -54,6 +56,8 @@ func _ready() -> void:
 		_gold_tex = load(RunState.GOLD_ICON)
 	if ResourceLoader.exists(EVENT_MARK_PATH):
 		_event_tex = load(EVENT_MARK_PATH)
+	if ResourceLoader.exists(TAVERN_MARK_PATH):
+		_tavern_tex = load(TAVERN_MARK_PATH)
 	_refresh_treasure_texs()
 
 
@@ -794,7 +798,8 @@ func _draw_node(i: int) -> void:
 		Art.ellipse(self, pos + Vector2(0, r * 0.8), r * 0.95, r * 0.3, Color(0, 0, 0, 0.35))
 
 	# 事件节点是纯墨迹：不加描边圈（靠底下的光晕 + 旗帜 + 站名标识当前站）
-	var ink_only := _is_event(i) and _event_tex != null
+	var ink_only := (_is_event(i) and _event_tex != null) \
+		or (_is_tavern(i) and _tavern_tex != null)
 	if current and not ink_only:
 		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 		Art.circle(self, pos, r + 6.0 + pulse * 4.0, Color(0, 0, 0, 0.0), 2.5,
@@ -813,12 +818,19 @@ func _draw_node(i: int) -> void:
 		glyph_col = Art.CREAM
 
 	if tavern:
-		var side := r * 1.86
-		Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
-			10.0, fill, ring, 2.5)
-		var glyph := "酒"
-		var gw := Art.measure(glyph, 15, true)
-		Art.text(self, pos + Vector2(-gw * 0.5, -10.0), glyph, 15, glyph_col, true)
+		if _tavern_tex != null:
+			# 酒馆：手绘酒杯，无边框无底
+			var ts := r * 2.5
+			var t_col := Color(1, 1, 1, 1.0) if not cleared else Color(1, 1, 1, 0.45)
+			draw_texture_rect(_tavern_tex,
+				Rect2(pos - Vector2(ts, ts) * 0.5, Vector2(ts, ts)), false, t_col)
+		else:
+			var side := r * 1.86
+			Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
+				10.0, fill, ring, 2.5)
+			var glyph := "酒"
+			var gw := Art.measure(glyph, 15, true)
+			Art.text(self, pos + Vector2(-gw * 0.5, -10.0), glyph, 15, glyph_col, true)
 	elif _is_chest(i):
 		# 宝箱：圆角方块 + 「宝」
 		var side := r * 1.86
