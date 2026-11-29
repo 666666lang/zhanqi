@@ -50,7 +50,9 @@ var hp_ratio := 1.0
 var mana_ratio := 0.0
 var has_mana := false
 var is_active := false
-var boss := false
+## BOSS（哥布林将军）体型略大一点；不再画皇冠。
+func _is_general() -> bool:
+	return kind == "goblin_general"
 var vuln_turns := 0       # 易伤剩余回合（>0 时头顶挂红色标记）
 var bleed_turns := 0      # 流血剩余回合
 var berserk_turns := 0    # 狂暴剩余回合
@@ -253,7 +255,7 @@ func _draw() -> void:
 
 	var bobbed := Vector2(0, -_hop) + _lunge + _shake + Vector2(0, _bob + _death * 8.0)
 	var rot := -1.35 * _death * _facing
-	var s := ART_SCALE * (1.16 if boss else 1.0)
+	var s := ART_SCALE * (1.16 if _is_general() else 1.0)
 
 	# 脚下光环（不随镜像翻转）
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2(s, s))
@@ -278,16 +280,12 @@ func _draw() -> void:
 		draw_texture_rect_region(_sheet,
 			Rect2(-16.0 * ms, -31.0 * ms, 32.0 * ms, 32.0 * ms),
 			Rect2(idx * 32.0, row * 32.0, 32.0, 32.0))
-		if boss:
-			_draw_crown_above(-31.0 * ms)
 		if promo != "":
 			_draw_promo_badge()
 		return
 	var tex := _sprite()
 	if tex != null:
 		draw_texture_rect(tex, Rect2(-32, -64, 64, 64), false)
-		if boss:
-			_draw_crown_above(-58.0)
 		if promo != "":
 			_draw_promo_badge()
 	elif kind == "swordsman":
@@ -445,14 +443,6 @@ func _sprite() -> Texture2D:
 		tex = load(path)
 	_tex_cache[kind] = tex
 	return tex
-
-
-## 立绘版 BOSS 的小王冠（浮在头顶上方）。
-func _draw_crown_above(y: float) -> void:
-	Art.blob(self, PackedVector2Array([
-		Vector2(-8, y), Vector2(-8, y - 7), Vector2(-4, y - 3),
-		Vector2(0, y - 10), Vector2(4, y - 3), Vector2(8, y - 7), Vector2(8, y),
-	]), Art.GOLD, Art.INK, 1.8)
 
 
 func _draw_promo_badge() -> void:
@@ -907,13 +897,6 @@ func _draw_goblin(weapon := "dagger") -> void:
 	Art.poly(self, PackedVector2Array([
 		Vector2(11, -39.5), Vector2(17.5, -44.5), Vector2(10, -33),
 	]), Color(belly, 0.55))
-
-	# 王冠（哥布林王）
-	if boss:
-		Art.blob(self, PackedVector2Array([
-			Vector2(-9, -45.5), Vector2(-9, -53.5), Vector2(-4.5, -49.5),
-			Vector2(0, -56), Vector2(4.5, -49.5), Vector2(9, -53.5), Vector2(9, -45.5),
-		]), Art.GOLD, ink, 2.0)
 
 	# 眉毛、眼睛
 	Art.limb(self, Vector2(-8.6, -42.6), Vector2(-2.6, -40.8), 2.4, ink, 0.0)

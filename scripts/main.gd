@@ -107,7 +107,6 @@ func _ready() -> void:
 	battle.elite_hp_ratio = RunState.elite_start_hp_ratio()
 	board.set_obstacles(battle.obstacles, battle.rocks)
 	_make_views()
-	_mark_boss()
 
 	camera = CameraRig.new()
 	world.add_child(camera)
@@ -475,17 +474,6 @@ func _make_views() -> void:
 		board.add_child(v)
 		views[u] = v
 
-
-func _mark_boss() -> void:
-	if not bool(RunState.current_node().get("boss", false)):
-		return
-	for u in battle.units:
-		if u.team == 1 and views.has(u) and u.kind == "goblin_general":
-			views[u].boss = true
-			views[u].queue_redraw()
-
-
-# ---- 战斗事件 ----
 
 func _sync_vulnerable() -> void:
 	for u in battle.units:
