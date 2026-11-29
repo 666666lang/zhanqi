@@ -45,7 +45,7 @@ const ELITE_STATIONS := [1, 2, 3] # 一级精英：第 2～4 站
 const ELITE2_STATIONS := [5, 6, 7, 8]  # 二级精英：第 6～9 站
 
 # 二级精英：哥布林狼骑兵 + 3 条狼
-const RIDER_HP := 90
+const RIDER_HP := 80
 const RIDER_ATK := 11
 const RIDER_SPD := 12
 const RIDER_XP := 36
@@ -89,7 +89,7 @@ const GOBLIN_RECRUIT_HP := 55     # 一级普通战斗的另一种：一只哥�
 const GOBLIN_RECRUIT_ATK := 5
 const GOBLIN_RECRUIT_SPD := 9
 const WOLF_HP := 25
-const WOLF_ATK := 6
+const WOLF_ATK := 5
 const WOLF_SPD := 14
 const WOLF_COUNT := 2
 
