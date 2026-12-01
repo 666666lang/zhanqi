@@ -1022,16 +1022,13 @@ func _play_level_ups(ups: Array) -> void:
 			_play_level_up(views[target], target.cell, int(up["to"]))
 		_log("%s 升到 %d 级！" % [String(up["name"]), int(up["to"])], Art.GOLD)
 		_refresh_hud()
-		await get_tree().create_timer(0.55).timeout
+		await get_tree().create_timer(1.0).timeout
 	# 全部播完再停一下，让最后一个特效放完
-	await get_tree().create_timer(0.75).timeout
+	await get_tree().create_timer(0.45).timeout
 
 
 func _play_level_up(view: UnitView, cell: Vector2i, new_level: int) -> void:
-	var fx: Node2D = load("res://scripts/level_up_fx.gd").new()
-	fx.level_text = "Lv.%d" % new_level
-	fx.position = view.position + Vector2(0, -30)
-	board.add_child(fx)
+	view.queue_redraw()
 	_vfx("levelup", cell, 1.0, 0.0)
 
 
