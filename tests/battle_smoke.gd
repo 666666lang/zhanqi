@@ -725,6 +725,32 @@ func _initialize() -> void:
 	_check(crits > 40 and crits < 200, "5%% 暴击率实测 %d / 2000（约 5%%）" % crits)
 
 	Battle.crit_disabled = true
+	# ---- 升级预览（战斗内特效用）与实际结算一致 ----
+	var lvr = load("res://scripts/run_state.gd").new()
+	root.add_child(lvr)
+	lvr.reset()
+	lvr.nodes[6] = {"index": 6, "type": "battle", "kind": "goblins", "name": "哥布林",
+		"hp": 55, "atk": 5, "spd": 9, "count": 1, "xp": 40}
+	lvr.progress = 6
+	lvr.party[0]["xp"] = 0.0
+	lvr.party[0]["level"] = 1
+	var prev: Array = lvr.preview_level_ups([{"index": 0, "alive": true}])
+	_check(prev.size() == 1 and int(prev[0]["from"]) == 1 and int(prev[0]["to"]) == 3,
+		"升级预览：1 级 + 40 经验 → %s" % str(prev))
+	lvr.finish_battle(true, [{"index": 0, "hp": 40, "alive": true, "mana": 5}])
+	_check(int(lvr.party[0]["level"]) == int(prev[0]["to"]),
+		"预览的等级 = 结算后的等级（%d）" % int(lvr.party[0]["level"]))
+	var gained := int(prev[0]["to"]) - int(prev[0]["from"])
+	_check(lvr.last_level_ups.size() == gained,
+		"结算后每升一级记一条（%d 条）" % lvr.last_level_ups.size())
+	# 没有经验时不应该预测出升级
+	lvr.party[0]["xp"] = 0.0
+	lvr.party[0]["level"] = 1
+	lvr.nodes[6]["xp"] = 0
+	_check(lvr.preview_level_ups([{"index": 0, "alive": true}]).is_empty(),
+		"没有经验就不预测升级")
+	lvr.queue_free()
+
 	# ---- 二级精英：狼骑兵 + 3 条狼 ----
 	var e2count := 0
 	var e2zero := 0

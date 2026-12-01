@@ -928,6 +928,28 @@ func promote(index: int, kind: String) -> void:
 
 
 ## 单个队员的升级结算（补上生命上限的差值）。
+## 只算不写：预测这场战斗结算后谁会升级（给战斗内的升级特效用）。
+func preview_level_ups(records: Array) -> Array:
+	var out: Array = []
+	var xp_total := int(current_node().get("xp", 0))
+	if xp_total <= 0:
+		return out
+	var share_count := maxi(1, records.size())
+	for r in records:
+		var idx := int(r.get("index", -1))
+		if idx < 0 or idx >= party.size():
+			continue
+		var m: Dictionary = party[idx]
+		var lv := level_of(m)
+		var xp := xp_of(m) + float(xp_total) / float(share_count)
+		var nlv := lv
+		while nlv < MAX_LEVEL and xp >= float(xp_needed(nlv)):
+			nlv += 1
+		if nlv > lv:
+			out.append({"index": idx, "name": member_name(m), "from": lv, "to": nlv})
+	return out
+
+
 func _level_up(m: Dictionary) -> void:
 	while level_of(m) < MAX_LEVEL and xp_of(m) >= float(xp_needed(level_of(m))):
 		var before := member_max_hp(m)

@@ -991,9 +991,46 @@ func _on_finished(won: bool) -> void:
 			views[u].is_active = false
 	_log("战斗胜利！" if won else "剑士倒下了……", Art.GOLD if won else Art.CRIMSON)
 	_refresh_hud()
-	await get_tree().create_timer(0.8).timeout
+
+	# 有角色升级 → 先播升级特效，再弹结算面板
+	if won:
+		var recs: Array = []
+		for u in battle.units:
+			if u.team == 0:
+				recs.append({"index": u.party_index, "alive": u.alive})
+		var ups: Array = RunState.preview_level_ups(recs)
+		if not ups.is_empty():
+			await _play_level_ups(ups)
+
+	await get_tree().create_timer(0.5).timeout
 	overlay.show_result(won,
 		"点击继续 · 返回路线" if won else "点击返回路线 · 本次远征结束")
+
+
+## 逐个播放升级特效（角色头顶金色光环 + 光点 + 「升级！Lv.N」）。
+func _play_level_ups(ups: Array) -> void:
+	for i in ups.size():
+		var up: Dictionary = ups[i]
+		var target: Battle.UnitData = null
+		for u in battle.units:
+			if u.team == 0 and u.party_index == int(up["index"]):
+				target = u
+				break
+		if target != null and views.has(target):
+			_play_level_up(views[target], target.cell, int(up["to"]))
+		_log("%s 升到 %d 级！" % [String(up["name"]), int(up["to"])], Art.GOLD)
+		_refresh_hud()
+		await get_tree().create_timer(0.55).timeout
+	# 全部播完再停一下，让最后一个特效放完
+	await get_tree().create_timer(0.75).timeout
+
+
+func _play_level_up(view: UnitView, cell: Vector2i, new_level: int) -> void:
+	var fx: Node2D = load("res://scripts/level_up_fx.gd").new()
+	fx.level_text = "Lv.%d" % new_level
+	fx.position = view.position + Vector2(0, -30)
+	board.add_child(fx)
+	_vfx("buff", cell, 1.0, -6.0)
 
 
 func _on_continue_pressed() -> void:
