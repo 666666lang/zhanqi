@@ -364,22 +364,29 @@ func _shop_click(pos: Vector2) -> void:
 
 
 func _draw_shop_panel() -> void:
-	Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.55))
+	# 保持原有布局，只增加层次、分隔线和更明确的标题区。
+	Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.62))
 	var p := _shop_panel_rect()
-	Art.round_rect(self, p, 22.0, Color(Art.PANEL_HI, 0.98), Color(Art.GOLD, 0.8), 2.0)
-	Art.round_rect(self, p.grow(-8.0), 16.0, Color(0, 0, 0, 0), Color(Art.GOLD, 0.15), 1.0)
+	Art.round_rect(self, p, 22.0, Color(Art.PANEL_HI, 0.99), Color(Art.GOLD, 0.9), 2.0)
+	Art.round_rect(self, p.grow(-8.0), 16.0, Color(0, 0, 0, 0), Color(Art.PURPLE_SOFT, 0.18), 1.0)
 
-	Art.text(self, Vector2(p.position.x, p.position.y + 18), "商   店", 30, Art.GOLD, true,
+	Art.text(self, Vector2(p.position.x, p.position.y + 16), "旅 途 商 店", 30, Art.GOLD, true,
 		HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
-	Art.text(self, Vector2(p.position.x, p.position.y + 56),
-		"每件 %d 金币 · 每件只能买一次" % RunState.SHOP_PRICE, 12, Art.MUTED, false,
+	Art.text(self, Vector2(p.position.x, p.position.y + 53),
+		"每件 %d 金币  ·  每件只能买一次" % RunState.SHOP_PRICE, 12, Art.MUTED, false,
 		HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
+	Art.limb(self, Vector2(p.position.x + 34, p.position.y + 78),
+		Vector2(p.end.x - 34, p.position.y + 78), 1.0, Color(Art.GOLD, 0.3), 0.0)
 
-	# 右上角金币
-	Art.treasure_icon(self, Vector2(p.position.x + p.size.x - 150, p.position.y + 32),
+	# 右上角金币钱包
+	Art.round_rect(self, Rect2(p.position.x + p.size.x - 268, p.position.y + 14,
+		220, 42), 11.0, Color(Art.INK, 0.45), Color(Art.GOLD, 0.35), 1.0)
+	Art.treasure_icon(self, Vector2(p.position.x + p.size.x - 245, p.position.y + 35),
 		Art.GOLD, RunState.GOLD_ICON)
-	Art.text(self, Vector2(p.position.x + p.size.x - 330, p.position.y + 22),
-		"%d" % RunState.gold, 17, Art.GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 172.0)
+	Art.text(self, Vector2(p.position.x + p.size.x - 220, p.position.y + 20),
+		"金币", 10, Art.MUTED, false)
+	Art.text(self, Vector2(p.position.x + p.size.x - 180, p.position.y + 18),
+		"%d" % RunState.gold, 17, Art.GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 120.0)
 
 	for i in RunState.shop_stock.size():
 		_draw_shop_card(i)
@@ -393,18 +400,30 @@ func _draw_shop_card(i: int) -> void:
 	var c := _shop_card_rect(i)
 	var bought := RunState.shop_bought.has(id) or RunState.has_treasure(id)
 	var afford := RunState.gold >= RunState.SHOP_PRICE
-	Art.round_rect(self, c, 14.0, Art.PANEL, Color(Art.PANEL_EDGE, 0.9), 1.5)
-	Art.treasure_icon(self, c.position + Vector2(34, 34),
-		Color(String(info.get("color", "f06a80"))), String(info.get("icon", "")))
-	Art.text(self, c.position + Vector2(58, 18), String(info.get("name", id)), 16,
-		Art.CREAM, true)
+	var accent := Color(String(info.get("color", "f06a80")))
+	var card_fill := Color("211b31") if not bought else Color("181523")
+	Art.round_rect(self, c, 14.0, card_fill, Color(Art.PANEL_EDGE, 0.95), 1.5)
+	Art.round_rect(self, Rect2(c.position, Vector2(c.size.x, 5)), 3.0,
+		Color(accent, 0.75 if not bought else 0.22))
+	Art.round_rect(self, c.grow(-7.0), 10.0, Color(0, 0, 0, 0),
+		Color(accent, 0.16 if not bought else 0.07), 1.0)
+
+	# 图标底座：仅替换卡片中的图标区域，不改变点击布局。
+	var icon_box := Rect2(c.position + Vector2(14, 16), Vector2(52, 52))
+	Art.round_rect(self, icon_box, 12.0, Color(accent, 0.12), Color(accent, 0.45), 1.0)
+	Art.treasure_icon(self, icon_box.position + Vector2(26, 26), accent,
+		String(info.get("icon", "")))
+	Art.text(self, c.position + Vector2(78, 18), String(info.get("name", id)), 16,
+		Art.CREAM if not bought else Color(Art.MUTED, 0.7), true)
 	var desc := String(info.get("desc", ""))
 	var lines := _wrap_text(desc, 15)
 	for k in mini(2, lines.size()):
-		Art.text(self, c.position + Vector2(58, 42 + k * 16), String(lines[k]), 10,
-			Color(Art.MUTED, 0.95))
-	Art.text(self, c.position + Vector2(14, 140), "%d 金币" % RunState.SHOP_PRICE, 12,
-		Art.GOLD, true)
+		Art.text(self, c.position + Vector2(78, 43 + k * 15), String(lines[k]), 10,
+			Color(Art.MUTED, 0.95 if not bought else 0.58))
+	Art.round_rect(self, Rect2(c.position + Vector2(14, 132), Vector2(112, 25)), 8.0,
+		Color(Art.INK, 0.45), Color(Art.GOLD, 0.25), 1.0)
+	Art.text(self, c.position + Vector2(24, 137), "%d 金币" % RunState.SHOP_PRICE, 11,
+		Art.GOLD if not bought else Color(Art.MUTED, 0.6), true)
 
 	var b := _shop_buy_rect(i)
 	if bought:
