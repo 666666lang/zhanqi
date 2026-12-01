@@ -832,6 +832,8 @@ func _on_moved(unit: Battle.UnitData, _from: Vector2i, to: Vector2i) -> void:
 
 ## 用到的 PVFX Foundry 特效（grid 排布，pivot 对齐格子）。
 const VFX := {
+	"levelup": {"sheet": "res://assets/vfx/level_up.png", "fw": 64, "fh": 96,
+		"frames": 20, "ms": 70.0, "pivot": Vector2(32, 88), "scale": 1.35},
 	"hit": {"sheet": "res://assets/vfx/hit_spark.png", "fw": 64, "fh": 64,
 		"frames": 8, "ms": 80.0, "pivot": Vector2(32, 32), "scale": 0.85},
 	"buff": {"sheet": "res://assets/vfx/buff_arrow.png", "fw": 40, "fh": 48,
@@ -1030,7 +1032,7 @@ func _play_level_up(view: UnitView, cell: Vector2i, new_level: int) -> void:
 	fx.level_text = "Lv.%d" % new_level
 	fx.position = view.position + Vector2(0, -30)
 	board.add_child(fx)
-	_vfx("buff", cell, 1.0, -6.0)
+	_vfx("levelup", cell, 1.0, 0.0)
 
 
 func _on_continue_pressed() -> void:
