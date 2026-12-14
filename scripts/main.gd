@@ -955,10 +955,10 @@ func _on_round_started(n: int) -> void:
 	_sync_vulnerable()
 
 
-## 剑士天赋「毅力」：每回合结束攻击 +10%，整场战斗累积。
+## 剑士天赋「毅力」：每回合结束攻击 +10%，整场战斗累积。（特效同狼嚎的加攻：power）
 func _on_talent_gained(unit: Battle.UnitData, atk: int) -> void:
 	_log("%s 毅力：攻击力 +10%%（攻 %d）" % [unit.display, atk], Art.GOLD)
-	_vfx("buff", unit.cell, 1.0, -14.0, 1, 1.0, false)   # 每回合都触发，只播特效不出声
+	_vfx("power", unit.cell, 1.0, -10.0, 1, 1.0, false)   # 每回合都触发，只播特效不出声
 
 
 ## 熊的「熊抱」：60% 伤害 + 自己 +3 攻。
