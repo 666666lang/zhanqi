@@ -774,10 +774,14 @@ func _initialize() -> void:
 	var gained := int(prev[0]["to"]) - int(prev[0]["from"])
 	_check(lvr.last_level_ups.size() == gained,
 		"结算后每升一级记一条（%d 条）" % lvr.last_level_ups.size())
-	# 没有经验时不应该预测出升级
+	# 没有经验时不应该预测出升级（finish_battle 已经把进度推进到第 7 站，这里拨回第 6 站）
+	lvr.progress = 6
+	lvr.lane = 0
 	lvr.party[0]["xp"] = 0.0
 	lvr.party[0]["level"] = 1
 	lvr.nodes[6]["xp"] = 0
+	if lvr.nodes_alt.size() > 6:
+		lvr.nodes_alt[6]["xp"] = 0
 	_check(lvr.preview_level_ups([{"index": 0, "alive": true}]).is_empty(),
 		"没有经验就不预测升级")
 	lvr.queue_free()
@@ -1366,22 +1370,20 @@ func _initialize() -> void:
 		and int(rs.nodes[15]["spd"]) == 10,
 		"第 16 站是哥布林将军（110 血 / 攻 12 / 速 10）")
 	var boss_units: Array = rs.nodes[15]["units"]
-	_check(boss_units.size() == 6, "BOSS 队伍 6 条配置（实际 %d）" % boss_units.size())
+	_check(boss_units.size() == 5, "BOSS 队伍 5 条配置（实际 %d）" % boss_units.size())
 	_check(String(boss_units[0]["kind"]) == "goblin_general"
 		and String(boss_units[1]["kind"]) == "goblin_berserk"
 		and String(boss_units[2]["kind"]) == "goblin_thrower"
-		and String(boss_units[3]["kind"]) == "goblin_warrior"
-		and int(boss_units[3]["count"]) == 2
-		and String(boss_units[4]["kind"]) == "goblin_thief"
-		and String(boss_units[5]["kind"]) == "goblin_blade"
-		and int(boss_units[5]["count"]) == 2,
-		"BOSS 队伍 = 将军 + 狂战士 + 飞斧手 + 2 战士 + 刺客 + 2 刀手")
+		and String(boss_units[3]["kind"]) == "goblin_thief"
+		and String(boss_units[4]["kind"]) == "goblin_blade"
+		and int(boss_units[4]["count"]) == 2,
+		"BOSS 队伍 = 将军 + 狂战士 + 飞斧手 + 刺客 + 2 刀手（已去掉 2 战士）")
 
 	var bp := Battle.new()
 	root.add_child(bp)
 	bp.setup([{"job": "swordsman", "name": "剑士", "hp": 70, "max_hp": 70, "atk": 10,
 		"spd": 10, "range": 1}], rs.nodes[15])
-	_check(bp.units.size() == 9, "BOSS 战：剑士 + 8 个敌人（实际 %d）" % bp.units.size())
+	_check(bp.units.size() == 7, "BOSS 战：剑士 + 6 个敌人（实际 %d）" % bp.units.size())
 	var gen: Battle.UnitData = null
 	var bers: Battle.UnitData = null
 	for u in bp.units:
@@ -1650,8 +1652,8 @@ func _initialize() -> void:
 	root.add_child(squad)
 	squad.setup([{"job": "swordsman", "name": "剑士", "hp": 70, "max_hp": 70, "atk": 10,
 		"spd": 10, "range": 1}], rs.nodes[15])
-	_check(squad.units.size() == 9,
-		"关底是 8 个敌人（共 %d 个单位）" % squad.units.size())
+	_check(squad.units.size() == 7,
+		"关底是 6 个敌人（共 %d 个单位）" % squad.units.size())
 	var gen2: Battle.UnitData = squad.units[1]
 	var bers2: Battle.UnitData = squad.units[2]
 	_check(gen2.display == "哥布林将军" and gen2.max_hp == 110 and gen2.atk == 12
@@ -1675,7 +1677,7 @@ func _initialize() -> void:
 		if u.display == "哥布林刺客" and u.max_hp == 40 and u.skill == "rend" \
 				and u.dodge == 15:
 			thief_ok = true
-	_check(war_ok == 2, "两个哥布林战士（45 血 / 攻 5 / 速 11，实际 %d 个）" % war_ok)
+	_check(war_ok == 0, "关底已没有哥布林战士（实际 %d 个）" % war_ok)
 	_check(blade_ok == 2, "两个哥布林刀手（60 血 / 攻 8 / 速 10 / 会劈砍，实际 %d 个）" % blade_ok)
 	_check(thief_ok, "哥布林刺客 40 血 / 会撕裂 / 15% 闪避")
 	var cells_ok := true
