@@ -71,24 +71,19 @@ var _glow: ImageTexture
 var _vignette: ImageTexture
 
 
-## 行动菜单：做成一尊石碑（攻击 / 技能 / 物品 / 休息），画在棋盘坐标系里。
-## 灰色石料 + 顶部受光、底部压暗，刻字是暗色字 + 右下浅高光，四周有裂纹、石粒、青苔。
+## 行动菜单：每个选项是一块独立的石碑按钮（上下左右都切角，上下对称）。
+## 灰色石料、刻字（暗字 + 右下浅高光）、细裂纹与石粒；悬停时变亮、字变金。
 class ActionMenu extends Node2D:
-	const SLAB_W := 104.0
-	const SLAB_X := 7.0               # 碑身左右各留 7px 给底座
-	const ROW_H := 34.0
-	const PAD_TOP := 14.0
-	const PAD_BOT := 12.0
-	const BASE_H := 15.0
-	const BOX_W := SLAB_W + SLAB_X * 2.0
-	const CHAMFER := 10.0             # 顶部两个切角（碑额）
+	const BW := 108.0                  # 单个石碑按钮的宽
+	const BH := 34.0                   # 单个石碑按钮的高
+	const GAP := 7.0                   # 按钮之间的空隙
+	const CHAMFER := 6.0               # 四个角都切（上下对称）
+	const EDGE := 2.4
 
 	var unit: Battle.UnitData
 	var items: Array = []
 	var _rects: Array = []
-	var _cracks: Array = []
-	var _moss: Array = []
-	var _grains: Array = []
+	var _details: Array = []           # 每块按钮的裂纹 / 石粒 / 青苔
 	var _t := 0.0
 
 	func setup(p_unit: Battle.UnitData, can_attack: bool, has_skill: bool,
@@ -98,195 +93,142 @@ class ActionMenu extends Node2D:
 			["物品", "item", has_item], ["休息", "rest", true]]
 		_make_details()
 
-	func _slab_h() -> float:
-		return PAD_TOP + ROW_H * float(items.size()) + PAD_BOT
-
 	## 整个菜单盒子的尺寸（放在单位旁边时要拿它夹边界）。
 	func box_size() -> Vector2:
-		return Vector2(BOX_W, _slab_h() + BASE_H)
+		var n := items.size()
+		return Vector2(BW, n * BH + maxi(0, n - 1) * GAP)
 
-	## 每块石碑固定的一组裂纹、石粒与青苔（种子固定，不抖动）。
+	## 每块按钮固定的一组细节（裂纹 + 石粒 + 青苔），种子固定不抖动。
 	func _make_details() -> void:
+		_details.clear()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 7319
-		var h := _slab_h()
-		var x0 := SLAB_X
-		var x1 := SLAB_X + SLAB_W
-
-		# 裂纹：都放在边角，避开中间的文字
-		_cracks.clear()
-		var starts: Array[Vector2] = [
-			Vector2(x1 - 10.0, rng.randf_range(16.0, 24.0)),
-			Vector2(x0 + 14.0, h - rng.randf_range(16.0, 26.0)),
-			Vector2(x0 + rng.randf_range(26.0, 40.0), h * 0.30),
-		]
-		for st in starts:
-			var pts: Array = [st]
-			var x := st.x
-			var y := st.y
-			for j in 3:
-				x += rng.randf_range(-7.0, 7.0)
-				y += rng.randf_range(6.0, 11.0)
-				pts.append(Vector2(clampf(x, x0 + 5.0, x1 - 5.0), minf(y, h - 8.0)))
-			_cracks.append(pts)
-
-		# 石粒（明暗小点）
-		_grains.clear()
-		for i in 46:
-			_grains.append({
-				"p": Vector2(rng.randf_range(x0 + 4.0, x1 - 4.0),
-					rng.randf_range(CHAMFER + 2.0, h - 6.0)),
-				"r": rng.randf_range(0.7, 1.5),
-				"light": rng.randf() < 0.45,
-				"a": rng.randf_range(0.10, 0.22),
-			})
-
-		# 青苔：只在底部两角
-		_moss.clear()
-		for i in 4:
-			var left := i < 2
-			_moss.append({
-				"p": Vector2(rng.randf_range(x0 + 4.0, x0 + 26.0) if left
-					else rng.randf_range(x1 - 28.0, x1 - 5.0),
-					h - rng.randf_range(3.0, 11.0)),
-				"r": rng.randf_range(2.6, 5.2),
-			})
+		for i in items.size():
+			var crack: Array = []
+			var cx := rng.randf_range(BW * 0.62, BW * 0.86)
+			var cy := rng.randf_range(6.0, 12.0)
+			crack.append(Vector2(cx, cy))
+			for j in 2:
+				cx += rng.randf_range(-6.0, 2.0)
+				cy += rng.randf_range(5.0, 9.0)
+				crack.append(Vector2(clampf(cx, CHAMFER + 3.0, BW - CHAMFER - 3.0),
+					minf(cy, BH - 6.0)))
+			var grains: Array = []
+			for g in 8:
+				grains.append({
+					"p": Vector2(rng.randf_range(CHAMFER + 3.0, BW - CHAMFER - 3.0),
+						rng.randf_range(CHAMFER + 2.0, BH - CHAMFER - 2.0)),
+					"r": rng.randf_range(0.6, 1.3),
+					"light": rng.randf() < 0.45,
+					"a": rng.randf_range(0.10, 0.20),
+				})
+			var moss: Array = []
+			for m in 2:
+				moss.append({
+					"p": Vector2(rng.randf_range(7.0, BW * 0.35) if m == 0
+						else rng.randf_range(BW * 0.65, BW - 7.0),
+						BH - rng.randf_range(3.0, 6.0)),
+					"r": rng.randf_range(2.0, 3.6),
+				})
+			_details.append({"crack": crack, "grains": grains, "moss": moss})
 
 	func _process(delta: float) -> void:
 		_t += delta
 		queue_redraw()          # 悬停高亮要跟着鼠标走
 
-	## 碑身轮廓：上方两个切角 + 左右边各一个小缺口。
-	func _slab_points() -> PackedVector2Array:
-		var h := _slab_h()
-		var x0 := SLAB_X
-		var x1 := SLAB_X + SLAB_W
+	## 一块石碑按钮的外轮廓：四个角都切，上下左右完全对称。
+	func _button_points(r: Rect2) -> PackedVector2Array:
 		var c := CHAMFER
+		var x0 := r.position.x
+		var y0 := r.position.y
+		var x1 := r.end.x
+		var y1 := r.end.y
 		return PackedVector2Array([
-			Vector2(x0 + c, 0.0),
-			Vector2(x1 - c, 0.0),
-			Vector2(x1, c),
-			Vector2(x1, h * 0.42),
-			Vector2(x1 - 3.0, h * 0.45),      # 右边小缺口
-			Vector2(x1, h * 0.48),
-			Vector2(x1, h),
-			Vector2(x0, h),
-			Vector2(x0, h * 0.62),
-			Vector2(x0 + 3.0, h * 0.59),      # 左边小缺口
-			Vector2(x0, h * 0.56),
-			Vector2(x0, c),
+			Vector2(x0 + c, y0), Vector2(x1 - c, y0), Vector2(x1, y0 + c),
+			Vector2(x1, y1 - c), Vector2(x1 - c, y1), Vector2(x0 + c, y1),
+			Vector2(x0, y1 - c), Vector2(x0, y0 + c),
 		])
 
-	func _draw() -> void:
-		_rects.clear()
-		var h := _slab_h()
-		var total := box_size()
+	func _draw_button(ci: CanvasItem, r: Rect2, index: int, enabled: bool,
+			hovered: bool) -> void:
+		var pts := _button_points(r)
 
-		# 落在地上的影子
-		Art.ellipse(self, Vector2(BOX_W * 0.5, total.y - 1.0), BOX_W * 0.5, 7.0,
-			Color(0, 0, 0, 0.36))
+		# 落影（向下偏移的一层黑）
+		var shadow := PackedVector2Array()
+		for v in pts:
+			shadow.append(v + Vector2(0.0, 3.0))
+		ci.draw_colored_polygon(shadow, Color(0, 0, 0, 0.30))
 
-		# ---- 底座（比碑身宽，两层台阶）----
-		var base_y := h - 3.0
-		Art.round_rect(self, Rect2(0.0, base_y + 6.0, BOX_W, BASE_H - 3.0), 3.0,
-			Color("565b63"))
-		Art.round_rect(self, Rect2(0.0, base_y, BOX_W, 8.0), 3.0, Color("7a8089"))
-		draw_line(Vector2(1.0, base_y + 1.0), Vector2(BOX_W - 1.0, base_y + 1.0),
-			Color(1, 1, 1, 0.32), 1.2)
-		draw_line(Vector2(1.0, base_y + 6.4), Vector2(BOX_W - 1.0, base_y + 6.4),
-			Color(0.08, 0.09, 0.11, 0.55), 1.4)
-		draw_line(Vector2(1.0, total.y - 1.4), Vector2(BOX_W - 1.0, total.y - 1.4),
-			Color(0.06, 0.07, 0.09, 0.7), 2.0)
+		# 石料底色：上亮下暗（按钮自身也是上下对称的，只是受光渐变）
+		ci.draw_colored_polygon(pts, Color("8b9199") if enabled else Color("767c85"))
+		Art.gradient(ci, Rect2(r.position.x + CHAMFER - 1.0, r.position.y + CHAMFER - 1.0,
+			r.size.x - CHAMFER * 2.0 + 2.0, r.size.y - CHAMFER * 2.0 + 2.0),
+			Color(1, 1, 1, 0.22 if enabled else 0.12), Color(0, 0, 0, 0.26), 18)
 
-		# ---- 碑身 ----
-		var pts := _slab_points()
-		draw_colored_polygon(pts, Color("8b9199"))
-		# 顶部受光 / 底部压暗（只铺在直边区域，避开切角）
-		Art.gradient(self, Rect2(SLAB_X + 1.5, CHAMFER + 1.0, SLAB_W - 3.0, h * 0.42),
-			Color(1, 1, 1, 0.22), Color(1, 1, 1, 0.0), 28)
-		Art.gradient(self, Rect2(SLAB_X + 1.5, h * 0.55, SLAB_W - 3.0, h * 0.45),
-			Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.30), 28)
 		# 外描边
 		var closed := pts.duplicate()
 		closed.append(pts[0])
-		draw_polyline(closed, Color("14171b"), 2.8, true)
-		# 内侧受光棱（左上）
-		draw_polyline(PackedVector2Array([
-			Vector2(SLAB_X + 2.0, h - 6.0), Vector2(SLAB_X + 2.0, CHAMFER + 1.6),
-			Vector2(SLAB_X + CHAMFER + 1.6, 2.0), Vector2(SLAB_X + SLAB_W - CHAMFER - 1.6, 2.0),
-		]), Color(1, 1, 1, 0.45), 1.6, true)
-		# 内侧暗棱（右下）
-		draw_polyline(PackedVector2Array([
-			Vector2(SLAB_X + SLAB_W - 2.0, CHAMFER + 1.0),
-			Vector2(SLAB_X + SLAB_W - 2.0, h - 2.0), Vector2(SLAB_X + 2.0, h - 2.0),
-		]), Color(0.05, 0.06, 0.08, 0.5), 1.8, true)
+		ci.draw_polyline(closed, Color("14171b"), EDGE, true)
 
-		# ---- 石粒 ----
-		for g in _grains:
-			var gc := Color(1, 1, 1, float(g["a"])) if bool(g["light"]) \
-				else Color(0.05, 0.06, 0.08, float(g["a"]))
-			Art.circle(self, g["p"], float(g["r"]), gc, 0.0)
+		# 内侧受光棱（左上）与暗棱（右下）→ 石头的倒角
+		ci.draw_polyline(PackedVector2Array([
+			Vector2(r.position.x + 1.6, r.end.y - CHAMFER - 1.0),
+			Vector2(r.position.x + 1.6, r.position.y + CHAMFER + 1.0),
+			Vector2(r.position.x + CHAMFER + 1.0, r.position.y + 1.6),
+			Vector2(r.end.x - CHAMFER - 1.0, r.position.y + 1.6),
+		]), Color(1, 1, 1, 0.40), 1.5, true)
+		ci.draw_polyline(PackedVector2Array([
+			Vector2(r.end.x - 1.6, r.position.y + CHAMFER + 1.0),
+			Vector2(r.end.x - 1.6, r.end.y - CHAMFER - 1.0),
+			Vector2(r.end.x - CHAMFER - 1.0, r.end.y - 1.6),
+			Vector2(r.position.x + CHAMFER + 1.0, r.end.y - 1.6),
+		]), Color(0.05, 0.06, 0.08, 0.45), 1.6, true)
 
-		# ---- 裂纹（暗线 + 右下浅线，看着像凿进去的）----
-		for crack in _cracks:
-			var cp := PackedVector2Array(crack)
-			draw_polyline(cp, Color(0.08, 0.09, 0.11, 0.42), 1.1, true)
+		# 这块按钮的石粒、裂纹、青苔
+		if index >= 0 and index < _details.size():
+			var d: Dictionary = _details[index]
+			for g in d["grains"]:
+				var gc := Color(1, 1, 1, float(g["a"])) if bool(g["light"]) \
+					else Color(0.05, 0.06, 0.08, float(g["a"]))
+				Art.circle(ci, g["p"], float(g["r"]), gc, 0.0)
+			var cp := PackedVector2Array(d["crack"])
+			ci.draw_polyline(cp, Color(0.08, 0.09, 0.11, 0.40), 1.0, true)
 			var shifted := PackedVector2Array()
 			for v in cp:
 				shifted.append(v + Vector2(1.0, 1.0))
-			draw_polyline(shifted, Color(1, 1, 1, 0.18), 0.8, true)
+			ci.draw_polyline(shifted, Color(1, 1, 1, 0.16), 0.8, true)
+			if enabled:
+				for m in d["moss"]:
+					Art.circle(ci, m["p"], float(m["r"]), Color(0.34, 0.48, 0.24, 0.22), 0.0)
 
-		# ---- 青苔 ----
-		for m in _moss:
-			Art.circle(self, m["p"], float(m["r"]), Color(0.34, 0.48, 0.24, 0.26), 0.0)
-			Art.circle(self, m["p"] + Vector2(-1.2, -1.2), float(m["r"]) * 0.55,
-				Color(0.45, 0.60, 0.30, 0.24), 0.0)
+		# 悬停：整块按钮提亮
+		if hovered:
+			ci.draw_colored_polygon(pts, Color(1, 1, 1, 0.12))
 
-		# ---- 碑额（顶部一个小小的凿孔装饰）----
-		var cap := Vector2(SLAB_X + SLAB_W * 0.5, PAD_TOP * 0.42)
-		Art.circle(self, cap, 2.2, Color(0.12, 0.13, 0.15, 0.75), 0.0)
-		Art.circle(self, cap + Vector2(0.9, 0.9), 1.6, Color(1, 1, 1, 0.28), 0.0)
+		# ---- 刻字：先画右下浅高光，再画暗色字 ----
+		var label := String(items[index][0])
+		var tw := Art.measure(label, 15, true)
+		var tx := r.position.x + (r.size.x - tw) * 0.5
+		var ty := r.position.y + 6.0
+		var main_col := Color("171a1e") if enabled else Color("5f6570")
+		if hovered:
+			main_col = Color("f4dc9c")
+		var hi_a := 0.60 if enabled else 0.20
+		if hovered:
+			hi_a = 0.28
+		Art.text(ci, Vector2(tx + 1.2, ty + 1.2), label, 15,
+			Color(0.96, 0.98, 1.0, hi_a), true)
+		Art.text(ci, Vector2(tx, ty), label, 15, main_col, true)
 
-		# ---- 菜单项：刻字 ----
+	func _draw() -> void:
+		_rects.clear()
 		var mouse := get_local_mouse_position()
 		for i in items.size():
-			var r := Rect2(SLAB_X + 7.0, PAD_TOP + ROW_H * i, SLAB_W - 14.0, ROW_H - 4.0)
+			var r := Rect2(0.0, BH * i + GAP * i, BW, BH)
 			_rects.append({"rect": r, "action": String(items[i][1])})
 			var enabled := bool(items[i][2])
 			var hovered := r.has_point(mouse) and enabled
-
-			# 刻槽分隔线
-			if i > 0:
-				var gy := PAD_TOP + ROW_H * i - 2.5
-				draw_line(Vector2(SLAB_X + 9.0, gy), Vector2(SLAB_X + SLAB_W - 9.0, gy),
-					Color(0.08, 0.09, 0.11, 0.42), 1.3, true)
-				draw_line(Vector2(SLAB_X + 9.0, gy + 1.6), Vector2(SLAB_X + SLAB_W - 9.0, gy + 1.6),
-					Color(1, 1, 1, 0.20), 1.0, true)
-			if hovered:
-				Art.round_rect(self, r, 5.0, Color(1, 1, 1, 0.13))
-
-			# 左侧凿刻标记（可用的项才刻）
-			if enabled:
-				var c := Vector2(SLAB_X + 13.0, r.position.y + 15.0)
-				Art.blob(self, PackedVector2Array([
-					c + Vector2(0, -4), c + Vector2(3.6, 0), c + Vector2(0, 4), c + Vector2(-3.6, 0),
-				]), Color(0.14, 0.16, 0.19, 0.85) if not hovered else Color(0.90, 0.72, 0.36),
-					Color(0, 0, 0, 0), 0.0)
-
-			var label := String(items[i][0])
-			var tw := Art.measure(label, 15, true)
-			var tx := r.position.x + (r.size.x - tw) * 0.5 + 3.0
-			var ty := r.position.y + 6.0
-			var main_col := Color("171a1e") if enabled else Color("5a606a")
-			if hovered:
-				main_col = Color("f4dc9c")
-			var hi_a := 0.62 if enabled else 0.22
-			if hovered:
-				hi_a = 0.30
-			# 先画右下浅高光，再画暗色字 → 凹刻效果
-			Art.text(self, Vector2(tx + 1.2, ty + 1.2), label, 15,
-				Color(0.96, 0.98, 1.0, hi_a), true)
-			Art.text(self, Vector2(tx, ty), label, 15, main_col, true)
+			_draw_button(self, r, i, enabled, hovered)
 
 	## 命中测试：p 是棋盘坐标系里的点
 	func hit_test(p: Vector2) -> String:
