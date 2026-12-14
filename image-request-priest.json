@@ -1,0 +1,16 @@
+{
+  "requests": [
+    {
+      "prompt": "Draw a new scene in the anime style of Picture 1: a wandering priest in a white and gold robe holding a wooden staff, standing on a forest road at dusk and raising a soft golden healing light in his open palm; a few gold coins lie on a small cloth at his feet. Clean cel-shaded line art, flat vivid colors, hand-painted anime background. Wide cinematic composition, the priest and the glow in the upper two thirds of the frame, the lower third mostly road and foliage.",
+      "reference_images": [
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp%2F2026-12-12%2Fd68876ce-359a-4e30-bf5e-46448cf63323.jpg?x-oss-credential=STS.Na1bBY4iDKvto35D5g3fJd3an%2F20261212%2Fcn-shanghai%2Foss%2Faliyun_v4_request&x-oss-date=20261212T104914Z&x-oss-expires=1735&x-oss-security-token=CAIShgN1q6Ft5B2yfSjIr6KEKfjt2bZl%2FLSfbRWEoDUyP%2Blmi%2FbKjDz2IHhMe3JhAOEcsv4ymmlW7%2F4flpx6U4dyQ0nGYdRt8pdHrh2nc4vMvZOo8KcdmoKmQ23WUkGqg5eNO7qgHYmMI7KKUAuaiwhPnuNg8roFkQD3X6eSgLtLM%2F41PGDhHxckaf5SIgx90rx4UVLaKfeqNDPzn2PUFzAGkwFgiGR5m8%2Fdq4%2FmnXi4tlDhzfIPrIncO4Wta9IWXK1ySNCoxud7BMGjuWxyk0Ebqfkr0fUdomia4YDAWgFrjk%2FYY7aOwLpGNxRkY6U2IalAocXnmOdw0u6pzNyvlE0cZLAPD36CGtn%2BmZOZAqyoOt8wbqn8IXfKyNyCLNys7g4tMXhBbgoSI4p7IHMoWEZwEGCDIKK3ZpsL9v8kn8NvuYFBMvodpz2AlbLirMjTgjoti11RvBNo2qeE44LUOfjbM%2FZgXUUlWHBcXI2uZq54dytFipjD1mC8G1MmoDg50POWgYUwTPx3Ae0agAFvNfL%2Bg6CTSrE31D%2FbXlWB7TmoTWPGGiNftQ%2BbaOpn3CF3dB%2F0davx1C8o4h51rTIE1%2FMJJq84jmcXWiuXGYcRc%2B3U52TJ3ZAzW%2Fc84%2FY8qGw0yXF2ypgDc4UPRVapE9K0I%2Ffd3oAKQHqBIb6DKuTd8aZ8XxTqIlBmG%2FDbemfq9yAA&x-oss-signature=e667b6d6b9f5177529cc00835d21ff10edb8d442618c69f5b3564782de0e54a2&x-oss-signature-version=OSS4-HMAC-SHA256",
+          "mime_type": "image/jpeg"
+        }
+      ],
+      "aspect_ratio": "16:9",
+      "area": "2K",
+      "output_file": "passing-priest"
+    }
+  ]
+}

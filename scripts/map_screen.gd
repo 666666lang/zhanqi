@@ -1,30 +1,73 @@
 extends Control
 ## 远征路线：横版从左到右的 15 个站点（战斗 / 酒馆），点击发光站点进入。
 ## 远征路线：一条向右的 16 个站点（战斗 / 酒馆 / 事件 / 宝箱），点击站点进入。
+## 第 1～7 站是一条路，第 8 站起分成上下两条：分叉时点哪一站就走哪条路，选定后锁定。
 
+const Fade := preload("res://scripts/fade.gd")   # 场景切换的淡出 / 淡入
 const W := 1600.0
 const H := 900.0
 const ROUTE_Y := 466.0
 const MARGIN_X := 92.0
 const WAVE := 34.0
+const FORK_DY := 84.0           # 分叉后两条路离中线多远（上下各一条，关于 ROUTE_Y 对称）
+const FORK_WAVE := 16.0         # 分叉后两条路的起伏幅度（上下镜像）
+const FORK_TAPER := 2.0         # 分叉前最后两站的起伏收到 0，分叉口正好落在中线上
+const PATH_DOTS := 8             # 两站之间画几个小点
+const PATH_DOT_R := 2.0          # 小点半径
+const PATH_DOT_EDGE := 0.6       # 走过的小点的描边宽度
+const PATH_DOT_CLEAR := 28.0     # 小点离站点中心至少这么远才画（图标墨迹半宽约 25）
+const BOB_AMP := 1.0             # 没走过的站：图标上下漂浮的幅度（像素）
+const BOB_PERIOD := 1.2          # 一个来回多少秒
+const BOB_SPEED := TAU / BOB_PERIOD   # 漂浮快慢（弧度/秒）
+const BOB_PHASE := 0.8           # 相邻两站错开多少相位（免得所有图标整齐划一）
 const MAP_BG_PATH := "res://assets/ui/map_bg.png"
+const CAMPFIRE_BG_PATH := "res://assets/events/campfire.jpg"   # 篝火事件卡：抽到篝火事件时整屏铺底
+const THORN_BG_PATH := "res://assets/events/thorn_gold.jpg"  # 荆棘金币事件卡：抽到荆棘金币时整屏铺底
+const JOURNAL_BG_PATH := "res://assets/events/journal.jpg"    # 冒险者日志事件卡：抽到日志时整屏铺底
+const PRIEST_BG_PATH := "res://assets/events/priest.jpg"     # 路过的牧师事件卡：抽到牧师时整屏铺底（没有这张图就退回小面板）
 const EVENT_MARK_PATH := "res://assets/ui/event_mark.png"
-const TAVERN_MARK_PATH := "res://assets/ui/tavern_mark.png"
+# 酒馆图标：v2 是按战斗/精英/商店同一风格重画的；旧的 tavern_mark.png 留在仓库里，已不再引用
+const TAVERN_MARK_PATH := "res://assets/ui/tavern_mark_v2.png"
+const BATTLE_MARK_PATH := "res://assets/ui/battle_mark.png"
+const ELITE_MARK_PATH := "res://assets/ui/elite_mark.png"
+const SHOP_MARK_PATH := "res://assets/ui/shop_mark.png"
+const BOSS_MARK_PATH := "res://assets/ui/boss_mark.png"
+const CHEST_MARK_PATH := "res://assets/ui/chest_mark.png"
+# 战斗/精英/商店/酒馆/宝箱/BOSS 图标都画 64px：1024 的原图正好是它的第 4 级 mip（1024/16），采样 1:1 不产生锯齿
+const BATTLE_MARK := 64.0
+const ELITE_MARK := 64.0
+const SHOP_MARK := 64.0
+const TAVERN_MARK := 64.0
+const BOSS_MARK := 64.0
+const CHEST_MARK := 64.0
 const TOP_BAR_H := 46.0          # 顶部第一栏：金币
 const TREASURE_BAR_H := 58.0     # 顶部第二栏：宝物
 const TOP_BAR_ALPHA := 0.50      # 宝物栏遮罩透明度（无底色）
 const TREASURE_ICON := 42.0      # 宝物图标尺寸（比之前大，无边框）
 var _bg_map: Texture2D = null
+var _campfire_tex: Texture2D = null
+var _thorn_tex: Texture2D = null
+var _journal_tex: Texture2D = null
+var _priest_tex: Texture2D = null
 var _gold_tex: Texture2D = null
 var _event_tex: Texture2D = null
 var _tavern_tex: Texture2D = null
+var _battle_tex: Texture2D = null
+var _elite_tex: Texture2D = null
+var _shop_tex: Texture2D = null
+var _boss_tex: Texture2D = null
+var _chest_tex: Texture2D = null
 var _treasure_tex: Dictionary = {}
 const NODE_R := 24.0
 const BOSS_R := 31.0
+const BRUSH_RING_R := 39.0      # 毛笔圈半径：刚好把 64px 的图标圈在里面
+const BRUSH_RING_TIME := 0.32   # 一笔画完用多久（秒）
 
 var _t := 0.0
 var _redraw_clock := 0.0
-var _hover_node := -1
+var _hover := Vector2i(-1, -1)  # 鼠标停在哪个节点上（x = 第几站，y = 哪条路）
+var _ring_t := 0.0              # 鼠标停在当前站上多久了（毛笔圈按它一笔笔画出来）
+var _ring_key := Vector2i(-1, -1)  # 毛笔圈正在画的是哪个节点（换一站就从头画）
 var _tavern_open := false
 var _shop_open := false
 var _event_open := false
@@ -33,6 +76,7 @@ var _chest_stage := 0
 var _chest_reward := ""
 var _journal_open := false
 var _journal_stage := 0
+var _fading := false             # 正在淡出 / 淡入：期间不再响应进站
 var _tavern_mode := "main"        # main / recruit
 var _candidates: Array = []
 var _embers: Array = []
@@ -42,6 +86,9 @@ var _halo: ImageTexture
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_exited.connect(_on_mouse_exited)
+	# 开场从黑淡入（从战斗回到地图时也是）
+	Fade.fade_in(self)
 	if RunState.nodes.is_empty():
 		RunState.reset()
 	_make_embers()
@@ -51,13 +98,34 @@ func _ready() -> void:
 	# 地图背景：羊皮纸
 	if ResourceLoader.exists(MAP_BG_PATH):
 		_bg_map = load(MAP_BG_PATH)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# 篝火事件卡（抽到篝火事件时整屏铺底）
+	if ResourceLoader.exists(CAMPFIRE_BG_PATH):
+		_campfire_tex = load(CAMPFIRE_BG_PATH)
+	if ResourceLoader.exists(THORN_BG_PATH):
+		_thorn_tex = load(THORN_BG_PATH)
+	if ResourceLoader.exists(JOURNAL_BG_PATH):
+		_journal_tex = load(JOURNAL_BG_PATH)
+	if ResourceLoader.exists(PRIEST_BG_PATH):
+		_priest_tex = load(PRIEST_BG_PATH)
+	# 带 mipmap 的最近邻：放大的像素图（商店卡片 48→72）照旧硬边，
+	# 而 1024 的战斗图标缩到 64 时走第 4 级 mip，不会出现缩放锯齿
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
 	if ResourceLoader.exists(RunState.GOLD_ICON):
 		_gold_tex = load(RunState.GOLD_ICON)
 	if ResourceLoader.exists(EVENT_MARK_PATH):
 		_event_tex = load(EVENT_MARK_PATH)
 	if ResourceLoader.exists(TAVERN_MARK_PATH):
 		_tavern_tex = load(TAVERN_MARK_PATH)
+	if ResourceLoader.exists(BATTLE_MARK_PATH):
+		_battle_tex = load(BATTLE_MARK_PATH)
+	if ResourceLoader.exists(ELITE_MARK_PATH):
+		_elite_tex = load(ELITE_MARK_PATH)
+	if ResourceLoader.exists(SHOP_MARK_PATH):
+		_shop_tex = load(SHOP_MARK_PATH)
+	if ResourceLoader.exists(BOSS_MARK_PATH):
+		_boss_tex = load(BOSS_MARK_PATH)
+	if ResourceLoader.exists(CHEST_MARK_PATH):
+		_chest_tex = load(CHEST_MARK_PATH)
 	_refresh_treasure_texs()
 
 
@@ -94,6 +162,9 @@ func _make_embers() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	# 别的场景里生效的宝物机制（比如西瓜）：到这一屏补播特效
+	for fx_id in RunState.take_fx():
+		_pulse_treasure(String(fx_id))
 	for e in _embers:
 		var p: Vector2 = e["p"] + e["v"] * delta
 		if p.x > W + 20.0:
@@ -101,6 +172,18 @@ func _process(delta: float) -> void:
 		if p.y < -20.0:
 			p.y = H + 20.0
 		e["p"] = p
+	# 悬停在当前可进入的那一站：毛笔圈按时间一笔笔画出来；移开或换一站就归零
+	var hot := Vector2i(-1, -1)
+	if _map_interactive() and _is_enterable(_hover.x, _hover.y):
+		hot = _hover
+	if hot.x < 0:
+		_ring_t = 0.0
+		_ring_key = hot
+	elif hot != _ring_key:
+		_ring_key = hot
+		_ring_t = 0.0
+	else:
+		_ring_t += delta
 	# 整张地图（森林、路径、节点）重画很贵：动画降到 30Hz
 	_redraw_clock += delta
 	if _redraw_clock >= 0.033:
@@ -110,17 +193,24 @@ func _process(delta: float) -> void:
 
 # ---- 布局 ----
 
-func _node_pos(i: int) -> Vector2:
+func _node_pos(i: int, lane: int) -> Vector2:
 	var step := (W - MARGIN_X * 2.0) / float(RunState.NODE_COUNT - 1)
-	return Vector2(MARGIN_X + i * step, ROUTE_Y + sin(i * 0.85) * WAVE)
+	var x := MARGIN_X + i * step
+	if i < RunState.FORK_FROM:
+		# 分叉前：一条路，起伏在分叉口前收平，分叉口正好落在中线上
+		var taper := minf(1.0, float(RunState.FORK_FROM - 1 - i) / FORK_TAPER)
+		return Vector2(x, ROUTE_Y + sin(i * 0.85) * WAVE * taper)
+	# 分叉后：上下两条路关于中线镜像对称
+	var side := -1.0 if lane == RunState.LANE_UP else 1.0
+	return Vector2(x, ROUTE_Y + side * (FORK_DY + sin(i * 0.85) * FORK_WAVE))
 
 
-func _node_radius(i: int) -> float:
-	return BOSS_R if RunState.nodes[i]["boss"] else NODE_R
+func _node_radius(i: int, lane: int) -> float:
+	return BOSS_R if bool(RunState.node_at(i, lane).get("boss", false)) else NODE_R
 
 
-func _is_tavern(i: int) -> bool:
-	return String(RunState.nodes[i]["type"]) == "tavern"
+func _is_tavern(i: int, lane: int) -> bool:
+	return String(RunState.node_at(i, lane)["type"]) == "tavern"
 
 
 func _event_panel_rect() -> Rect2:
@@ -197,43 +287,83 @@ func _draw_chest_panel() -> void:
 		_draw_panel_button(_chest_btn_rect(), "收下", true)
 
 
-func _camp_heal_rect() -> Rect2:
-	return Rect2(560, 452, 220, 64)
+func _event_top_rect() -> Rect2:
+	return Rect2(480, 708, 640, 66)
 
 
-func _camp_hp_rect() -> Rect2:
-	return Rect2(820, 452, 220, 64)
+func _event_bottom_rect() -> Rect2:
+	return Rect2(480, 786, 640, 66)
 
 
-func _is_event(i: int) -> bool:
-	return String(RunState.nodes[i]["type"]) == "event"
+func _is_event(i: int, lane: int) -> bool:
+	return String(RunState.node_at(i, lane)["type"]) == "event"
 
 
-func _is_journal(i: int) -> bool:
-	return _is_event(i) and String(RunState.nodes[i].get("kind", "")) == "journal"
+func _is_journal(i: int, lane: int) -> bool:
+	return _is_event(i, lane) and String(RunState.node_at(i, lane).get("kind", "")) == "journal"
 
 
-func _is_elite(i: int) -> bool:
-	return bool(RunState.nodes[i].get("elite", false))
+func _is_elite(i: int, lane: int) -> bool:
+	return bool(RunState.node_at(i, lane).get("elite", false))
 
 
-func _is_chest(i: int) -> bool:
-	return String(RunState.nodes[i]["type"]) == "chest"
+## BOSS 节点：整条远征路线的最后一站（上下两条路各有一个）。
+func _is_boss(i: int, lane: int) -> bool:
+	return bool(RunState.node_at(i, lane).get("boss", false))
 
 
-func _is_shop(i: int) -> bool:
-	return String(RunState.nodes[i]["type"]) == "shop"
+func _is_chest(i: int, lane: int) -> bool:
+	return String(RunState.node_at(i, lane)["type"]) == "chest"
 
 
-func _node_at(p: Vector2) -> int:
+func _is_shop(i: int, lane: int) -> bool:
+	return String(RunState.node_at(i, lane)["type"]) == "shop"
+
+
+## 普通战斗节点：战斗站里既不是 BOSS 也不是精英的那些。
+func _is_plain_battle(i: int, lane: int) -> bool:
+	var n: Dictionary = RunState.node_at(i, lane)
+	return String(n["type"]) == "battle" and not bool(n.get("boss", false)) \
+		and not bool(n.get("elite", false))
+
+
+## 鼠标离开地图区域：清掉悬停，避免毛笔圈卡在某一站上。
+func _on_mouse_exited() -> void:
+	_hover = Vector2i(-1, -1)
+
+
+## 地图能不能直接点站点（没有面板盖着、没在转职、也没失败或通关）。
+func _map_interactive() -> bool:
+	return not (_shop_open or _tavern_open or _event_open or _chest_open or _journal_open) \
+		and RunState.pending_promotion < 0 and not RunState.failed and not RunState.is_complete()
+
+
+## 这一站现在能不能点进去：正好是当前站，且在选定的那条路上（分叉口两条路都能点）。
+func _is_enterable(i: int, lane: int) -> bool:
+	if i < 0 or i != RunState.progress:
+		return false
+	if i < RunState.FORK_FROM:
+		return true
+	return RunState.lane < 0 or RunState.lane == lane
+
+
+## 分叉后没选的那条路：变淡、不能点。
+func _is_dimmed(i: int, lane: int) -> bool:
+	return i >= RunState.FORK_FROM and RunState.lane >= 0 and RunState.lane != lane
+
+
+func _is_cleared(i: int, lane: int) -> bool:
+	return i < RunState.progress and not _is_dimmed(i, lane)
+
+
+## 鼠标位置压在哪个节点上：返回 (第几站, 哪条路)，没压到就是 (-1, -1)。
+func _node_at(p: Vector2) -> Vector2i:
 	for i in RunState.NODE_COUNT:
-		if p.distance_to(_node_pos(i)) <= _node_radius(i) + 8.0:
-			return i
-	return -1
-
-
-func _reset_rect() -> Rect2:
-	return Rect2(1436, 856, 116, 22)
+		var lanes := 1 if i < RunState.FORK_FROM else 2
+		for lane in lanes:
+			if p.distance_to(_node_pos(i, lane)) <= _node_radius(i, lane) + 8.0:
+				return Vector2i(i, lane)
+	return Vector2i(-1, -1)
 
 
 func _panel_rect() -> Rect2:
@@ -265,21 +395,25 @@ func _pick_rect(i: int) -> Rect2:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		_hover_node = _node_at(event.position)
+		_hover = _node_at(event.position)
 		var over := false
 		if RunState.pending_promotion >= 0:
 			over = _promo_shield_rect().has_point(event.position) \
 				or _promo_axe_rect().has_point(event.position)
 		elif _journal_open:
-			over = _journal_btn_rect().has_point(event.position)
+			over = _journal_hot_rect().has_point(event.position)
 		elif _chest_open:
 			over = _chest_btn_rect().has_point(event.position)
 		elif _event_open:
-			over = _camp_heal_rect().has_point(event.position) \
-				or _camp_hp_rect().has_point(event.position)
+			over = _event_top_rect().has_point(event.position) \
+				or _event_bottom_rect().has_point(event.position)
+			# 牧师的「付钱」在金币不够时点不动：那一格不给手型光标
+			if _event_kind() == "priest" and not RunState.can_pay_priest() \
+					and _event_top_rect().has_point(event.position):
+				over = false
 		elif _shop_open:
 			over = _shop_leave_rect().has_point(event.position)
-			for i in RunState.shop_stock.size():
+			for i in _shop_card_count():
 				if _shop_buy_rect(i).has_point(event.position):
 					over = true
 		elif _tavern_open:
@@ -293,8 +427,7 @@ func _gui_input(event: InputEvent) -> void:
 				over = over or (_recruit_rect().has_point(event.position) and not RunState.party_full())
 		else:
 			over = RunState.failed or RunState.is_complete()
-			over = over or (_hover_node == RunState.progress and not RunState.is_complete())
-			over = over or _reset_rect().has_point(event.position)
+			over = over or _is_enterable(_hover.x, _hover.y)
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if over else Control.CURSOR_ARROW
 
 	elif event is InputEventMouseButton and event.pressed \
@@ -320,35 +453,71 @@ func _gui_input(event: InputEvent) -> void:
 
 		if RunState.failed or RunState.is_complete():
 			RunState.reset()
-			_hover_node = -1
-		elif _reset_rect().has_point(event.position):
-			RunState.reset()
-			_hover_node = -1
-		elif _node_at(event.position) == RunState.progress:
-			_activate_current()
+			_hover = Vector2i(-1, -1)
+		else:
+			var hit := _node_at(event.position)
+			if _is_enterable(hit.x, hit.y):
+				_activate_current(hit.y)
 
 
 # ---- 商店 ----
+
+const SHOP_COLS := 4
+const SHOP_CARD := Vector2(226, 200)
+const SHOP_ROW_GAP := 18.0
+const SHOP_HEAD_H := 94.0        # 标题区高度：货品卡从这条线下面开始
+
 
 func _shop_panel_rect() -> Rect2:
 	return Rect2(300, 110, 1000, 640)
 
 
+## 货品卡按 4 列 × 2 行排布（第一行道具、第二行宝物），整块等距居中。
 func _shop_card_rect(i: int) -> Rect2:
 	var p := _shop_panel_rect()
-	var col := i % 3
-	var row := i / 3
-	return Rect2(p.position + Vector2(28 + col * 316, 92 + row * 232), Vector2(300, 216))
+	var col := i % SHOP_COLS
+	var row := i / SHOP_COLS
+	var pad := 24.0
+	var gap := (p.size.x - pad * 2.0 - SHOP_COLS * SHOP_CARD.x) / float(SHOP_COLS - 1)
+	var x := p.position.x + pad + col * (SHOP_CARD.x + gap)
+	var y := p.position.y + SHOP_HEAD_H + row * (SHOP_CARD.y + SHOP_ROW_GAP)
+	return Rect2(x, y, SHOP_CARD.x, SHOP_CARD.y)
 
 
+## 卡片底部的「购买」按钮（与 _draw_shop_card 的画法保持一致）。
 func _shop_buy_rect(i: int) -> Rect2:
 	var c := _shop_card_rect(i)
-	return Rect2(c.position + Vector2(14, 168), Vector2(130, 34))
+	return Rect2(c.position + Vector2(118, 140), Vector2(100, 34))
 
 
 func _shop_leave_rect() -> Rect2:
 	var p := _shop_panel_rect()
-	return Rect2(p.position + Vector2(410, 578), Vector2(180, 44))
+	return Rect2(p.position + Vector2(400, 566), Vector2(200, 46))
+
+
+## 商店一共摆几张卡：第一行的道具 + 第二行的宝物。
+func _shop_card_count() -> int:
+	return RunState.shop_items.size() + RunState.shop_stock.size()
+
+
+## 第 i 张卡卖的是什么：第一行是道具（RunState.shop_items），第二行是宝物（shop_stock）。
+func _shop_card_id(i: int) -> String:
+	if i < RunState.shop_items.size():
+		return String(RunState.shop_items[i])
+	return String(RunState.shop_stock[i - RunState.shop_items.size()])
+
+
+func _shop_card_info(id: String) -> Dictionary:
+	if RunState.is_item(id):
+		return RunState.ITEMS.get(id, {})
+	return RunState.TREASURES.get(id, {})
+
+
+## 这张卡是否已经卖完（宝物：买过或已拥有；消耗品：本次商店买过）。
+func _shop_card_bought(id: String) -> bool:
+	if RunState.is_item(id):
+		return RunState.shop_items_bought.has(id)
+	return RunState.shop_bought.has(id) or RunState.has_treasure(id)
 
 
 func _shop_click(pos: Vector2) -> void:
@@ -356,95 +525,242 @@ func _shop_click(pos: Vector2) -> void:
 		RunState.leave_shop()
 		_shop_open = false
 		return
-	for i in RunState.shop_stock.size():
+	for i in _shop_card_count():
 		if _shop_buy_rect(i).has_point(pos):
-			RunState.shop_buy(String(RunState.shop_stock[i]))
+			var id := _shop_card_id(i)
+			if RunState.is_item(id):
+				RunState.shop_buy_item(id)
+			elif RunState.shop_buy(id):
+				_fly_treasure(id, _shop_card_rect(i).position + Vector2(52, 54))
 			queue_redraw()
 			return
 
 
 func _draw_shop_panel() -> void:
-	# 保持原有布局，只增加层次、分隔线和更明确的标题区。
-	Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.62))
+	# 背景压暗，把注意力压在面板上
+	Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.68))
 	var p := _shop_panel_rect()
-	Art.round_rect(self, p, 22.0, Color(Art.PANEL_HI, 0.99), Color(Art.GOLD, 0.9), 2.0)
-	Art.round_rect(self, p.grow(-8.0), 16.0, Color(0, 0, 0, 0), Color(Art.PURPLE_SOFT, 0.18), 1.0)
+	# 面板：外发光 + 金边 + 内描边，三层做出厚度
+	Art.round_rect(self, p.grow(4.0), 26.0, Color(0, 0, 0, 0), Color(Art.GOLD, 0.10), 4.0)
+	Art.round_rect(self, p, 22.0, Color(Art.PANEL_HI, 0.99), Color(Art.GOLD, 0.85), 2.0)
+	Art.round_rect(self, p.grow(-8.0), 16.0, Color(0, 0, 0, 0), Color(Art.PURPLE_SOFT, 0.16), 1.0)
 
-	Art.text(self, Vector2(p.position.x, p.position.y + 16), "旅 途 商 店", 30, Art.GOLD, true,
+	# ---- 标题 ----
+	var title := "旅 途 商 店"
+	var ty := p.position.y + 14.0
+	Art.text(self, Vector2(p.position.x, ty), title, 30, Art.GOLD, true,
 		HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
-	Art.text(self, Vector2(p.position.x, p.position.y + 53),
-		"每件 %d 金币  ·  每件只能买一次" % RunState.SHOP_PRICE, 12, Art.MUTED, false,
-		HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
-	Art.limb(self, Vector2(p.position.x + 34, p.position.y + 78),
-		Vector2(p.end.x - 34, p.position.y + 78), 1.0, Color(Art.GOLD, 0.3), 0.0)
+	# 标题两侧各一段金色细线 + 小菱形
+	var tw := Art.measure(title, 30, true)
+	var cx := p.position.x + p.size.x * 0.5
+	var dy := ty + 21.0
+	Art.limb(self, Vector2(cx - tw * 0.5 - 58.0, dy), Vector2(cx - tw * 0.5 - 18.0, dy),
+		1.5, Color(Art.GOLD, 0.45), 0.0)
+	Art.limb(self, Vector2(cx + tw * 0.5 + 18.0, dy), Vector2(cx + tw * 0.5 + 58.0, dy),
+		1.5, Color(Art.GOLD, 0.45), 0.0)
+	var item_bits: Array = []
+	for iid in RunState.ITEM_IDS:
+		var ii: Dictionary = RunState.ITEMS[iid]
+		item_bits.append("%s %d" % [String(ii["name"]), int(ii["price"])])
+	# 副标题居中，右边不能压到钱包：只写价格不写寒暄，道具多了就逐级缩小字号
+	var sub := "普通 %d 金币 · 黄金系列 %d 金币 · %s 金币" % [
+		RunState.SHOP_PRICE, RunState.GOLD_SHOP_PRICE, " · ".join(item_bits)]
+	# 副标题居中，所以宽度上限是「钱包左边缘到面板中线的距离」的两倍，再留 12 像素
+	var sub_max := (p.size.x * 0.5 - 262.0 - 12.0) * 2.0
+	var sub_size := 12
+	while sub_size > 9 and Art.measure(sub, sub_size, false) > sub_max:
+		sub_size -= 1
+	Art.text(self, Vector2(p.position.x, p.position.y + 52.0), sub, sub_size, Art.MUTED,
+		false, HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
 
-	# 右上角金币钱包
-	Art.round_rect(self, Rect2(p.position.x + p.size.x - 268, p.position.y + 14,
-		220, 42), 11.0, Color(Art.INK, 0.45), Color(Art.GOLD, 0.35), 1.0)
-	Art.treasure_icon(self, Vector2(p.position.x + p.size.x - 245, p.position.y + 35),
-		Art.GOLD, RunState.GOLD_ICON)
-	Art.text(self, Vector2(p.position.x + p.size.x - 220, p.position.y + 20),
-		"金币", 10, Art.MUTED, false)
-	Art.text(self, Vector2(p.position.x + p.size.x - 180, p.position.y + 18),
-		"%d" % RunState.gold, 17, Art.GOLD, true, HORIZONTAL_ALIGNMENT_RIGHT, 120.0)
+	_draw_shop_wallet(p)
 
-	for i in RunState.shop_stock.size():
+	# 标题区与货品区之间的分隔线
+	Art.limb(self, Vector2(p.position.x + 34.0, p.position.y + 78.0),
+		Vector2(p.end.x - 34.0, p.position.y + 78.0), 1.0, Color(Art.GOLD, 0.28), 0.0)
+
+	for i in _shop_card_count():
 		_draw_shop_card(i)
 
-	_draw_panel_button(_shop_leave_rect(), "离开", false)
+	# ---- 底部 ----
+	Art.text(self, Vector2(p.position.x, p.position.y + 536.0),
+		"点击「购买」带走道具或宝物  ·  点击「离开商店」继续远征", 11, Color(Art.MUTED, 0.75),
+		false, HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
+	_draw_shop_leave_button()
+
+
+## 右上角的钱包：金币图标 + 持有数量 + 还能买几件。
+func _draw_shop_wallet(p: Rect2) -> void:
+	var w := Rect2(p.position.x + p.size.x - 262.0, p.position.y + 12.0, 238.0, 52.0)
+	Art.round_rect(self, w.grow(2.0), 16.0, Color(0, 0, 0, 0), Color(Art.GOLD, 0.16), 2.0)
+	Art.round_rect(self, w, 14.0, Color(Art.INK, 0.55), Color(Art.GOLD, 0.42), 1.0)
+	Art.round_rect(self, w.grow(-4.0), 11.0, Color(0, 0, 0, 0), Color(Art.GOLD, 0.12), 1.0)
+	if _gold_tex != null:
+		draw_texture_rect(_gold_tex, Rect2(w.position + Vector2(17, 14), Vector2(24, 24)), false)
+	else:
+		Art.treasure_icon(self, w.position + Vector2(29, 26), Art.GOLD, RunState.GOLD_ICON)
+	Art.limb(self, w.position + Vector2(50, 13), w.position + Vector2(50, 39), 1.0,
+		Color(Art.GOLD, 0.3), 0.0)
+	Art.text(self, w.position + Vector2(60, 8), "持有金币", 10, Art.MUTED)
+	Art.text(self, w.position + Vector2(60, 23), "%d" % RunState.gold, 20, Art.GOLD, true)
+	var can_buy := 0
+	for i in _shop_card_count():
+		var cid := _shop_card_id(i)
+		if not _shop_card_bought(cid) and RunState.gold >= RunState.shop_price(cid):
+			can_buy += 1
+	Art.text(self, w.position + Vector2(122, 19), "可买 %d 件" % can_buy, 11,
+		Color(Art.CREAM, 0.8), false, HORIZONTAL_ALIGNMENT_RIGHT, 102.0)
 
 
 func _draw_shop_card(i: int) -> void:
-	var id := String(RunState.shop_stock[i])
-	var info: Dictionary = RunState.TREASURES.get(id, {})
+	var id := _shop_card_id(i)
+	var info: Dictionary = _shop_card_info(id)
 	var c := _shop_card_rect(i)
-	var bought := RunState.shop_bought.has(id) or RunState.has_treasure(id)
-	var afford := RunState.gold >= RunState.SHOP_PRICE
+	var bought := _shop_card_bought(id)
+	var afford := RunState.gold >= RunState.shop_price(id)
 	var accent := Color(String(info.get("color", "f06a80")))
-	var card_fill := Color("211b31") if not bought else Color("181523")
-	Art.round_rect(self, c, 14.0, card_fill, Color(Art.PANEL_EDGE, 0.95), 1.5)
-	Art.round_rect(self, Rect2(c.position, Vector2(c.size.x, 5)), 3.0,
-		Color(accent, 0.75 if not bought else 0.22))
-	Art.round_rect(self, c.grow(-7.0), 10.0, Color(0, 0, 0, 0),
-		Color(accent, 0.16 if not bought else 0.07), 1.0)
+	var hot := c.has_point(get_local_mouse_position()) and not bought and afford
 
-	# 图标底座：仅替换卡片中的图标区域，不改变点击布局。
-	var icon_box := Rect2(c.position + Vector2(14, 16), Vector2(52, 52))
-	Art.round_rect(self, icon_box, 12.0, Color(accent, 0.12), Color(accent, 0.45), 1.0)
-	Art.treasure_icon(self, icon_box.position + Vector2(26, 26), accent,
-		String(info.get("icon", "")))
-	Art.text(self, c.position + Vector2(78, 18), String(info.get("name", id)), 16,
-		Art.CREAM if not bought else Color(Art.MUTED, 0.7), true)
-	var desc := String(info.get("desc", ""))
-	var lines := _wrap_text(desc, 15)
-	for k in mini(2, lines.size()):
-		Art.text(self, c.position + Vector2(78, 43 + k * 15), String(lines[k]), 10,
-			Color(Art.MUTED, 0.95 if not bought else 0.58))
-	Art.round_rect(self, Rect2(c.position + Vector2(14, 132), Vector2(112, 25)), 8.0,
-		Color(Art.INK, 0.45), Color(Art.GOLD, 0.25), 1.0)
-	Art.text(self, c.position + Vector2(24, 137), "%d 金币" % RunState.SHOP_PRICE, 11,
-		Art.GOLD if not bought else Color(Art.MUTED, 0.6), true)
+	# 卡片本体
+	var card_fill := Color("231d35") if not bought else Color("181422")
+	if hot:
+		card_fill = card_fill.lightened(0.07)
+	Art.round_rect(self, c, 16.0, card_fill, Color(Art.PANEL_EDGE, 0.95), 1.5)
+	# 顶部一条按宝物配色变化的强调条
+	Art.round_rect(self, Rect2(c.position + Vector2(3, 3), Vector2(c.size.x - 6, 5)), 2.5,
+		Color(accent, 0.9 if not bought else 0.22))
+	# 内描边：鼠标压到可买的卡片时整张卡亮起来
+	Art.round_rect(self, c.grow(-6.0), 12.0, Color(0, 0, 0, 0),
+		Color(accent, 0.5 if hot else 0.14), 1.0)
 
-	var b := _shop_buy_rect(i)
+	# ---- 图标：底座 + 光晕 + 放大到 72 的原图（卡片只有 226 宽，图标缩到 88 的底座里） ----
+	var icon_center := c.position + Vector2(52, 54)
+	if not bought:
+		draw_texture_rect(_halo, Rect2(icon_center - Vector2(58, 58), Vector2(116, 116)),
+			false, Color(accent, 0.28))
+	var socket := Rect2(c.position + Vector2(8, 10), Vector2(88, 88))
+	Art.round_rect(self, socket, 18.0, Color(accent, 0.13 if not bought else 0.05),
+		Color(accent, 0.42 if not bought else 0.18), 1.5)
+	if not Art.treasure_glyph(self, icon_center, 72.0, String(info.get("icon", "")),
+			Color(1, 1, 1, 1) if not bought else Color(0.72, 0.68, 0.78, 0.55)):
+		Art.treasure_icon(self, icon_center, accent, "")
 	if bought:
-		_draw_panel_button(b, "已购买", false, true)
-	elif not afford:
-		_draw_panel_button(b, "金币不足", false, true)
+		_draw_check_badge(c.position + Vector2(90, 92))
+
+	# ---- 名称与描述 ----
+	Art.text(self, c.position + Vector2(104, 14), String(info.get("name", id)), 16,
+		Art.CREAM if not bought else Color(Art.MUTED, 0.6), true)
+	var lines := _wrap_text(String(info.get("desc", "")), 10)
+	var desc_col := Art.MUTED.lightened(0.2) if not bought else Color(Art.MUTED, 0.5)
+	for k in mini(4, lines.size()):
+		Art.text(self, c.position + Vector2(104, 38 + k * 15), String(lines[k]), 11, desc_col)
+
+	# ---- 底栏 ----
+	var tray := Rect2(c.position + Vector2(10, 124), Vector2(206, 64))
+	Art.round_rect(self, tray, 12.0, Color(0.03, 0.02, 0.06, 0.5),
+		Color(Art.PANEL_EDGE, 0.55), 1.0)
+	if bought:
+		var stamp := Rect2(tray.position + Vector2(53, 16), Vector2(100, 32))
+		Art.round_rect(self, stamp, 10.0, Color(Art.GOLD, 0.12), Color(Art.GOLD, 0.45), 1.0)
+		Art.text(self, Vector2(stamp.position.x, stamp.position.y + 9),
+			"✓ 已购入" if RunState.is_item(id) else "✓ 已拥有", 12,
+			Color(Art.GOLD, 0.85), true, HORIZONTAL_ALIGNMENT_CENTER, stamp.size.x)
 	else:
-		_draw_panel_button(b, "购买", true)
+		# 价格牌
+		var chip := Rect2(c.position + Vector2(16, 139), Vector2(96, 32))
+		Art.round_rect(self, chip, 9.0, Color(Art.INK, 0.55), Color(Art.GOLD, 0.35), 1.0)
+		if _gold_tex != null:
+			draw_texture_rect(_gold_tex, Rect2(chip.position + Vector2(8, 8), Vector2(16, 16)), false)
+		var price_txt := "%d" % RunState.shop_price(id)
+		Art.text(self, chip.position + Vector2(29, 8), price_txt, 15, Art.GOLD, true)
+		# 「金币」跟在价格后面：按价格实际宽度排，位数多了也不会贴在一起
+		Art.text(self, chip.position + Vector2(34 + Art.measure(price_txt, 15, true), 12),
+			"金币", 10, Art.MUTED)
+		# 购买按钮
+		var b := _shop_buy_rect(i)
+		if afford:
+			_draw_shop_button(b, "购买")
+		else:
+			_draw_shop_button(b, "金币不足", false)
 
 
-## 简易按字宽折行（中文按 1 个字算）。
+## 商店的「购买」按钮：金色主色，hover 时更亮。
+func _draw_shop_button(r: Rect2, label: String, enabled := true) -> void:
+	var hot := enabled and r.has_point(get_local_mouse_position())
+	var fill := Color(Art.GOLD, 0.92)
+	var edge := Color(Art.CREAM)
+	var col := Art.INK
+	if not enabled:
+		fill = Color(Art.PANEL, 0.9)
+		edge = Color(Art.PANEL_EDGE, 0.7)
+		col = Color(Art.MUTED, 0.55)
+	elif hot:
+		fill = Color(Art.CREAM)
+	Art.round_rect(self, r, 11.0, fill, edge, 1.5)
+	Art.text(self, Vector2(r.position.x, r.position.y + 12), label, 13, col, true,
+		HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## 底部「离开商店」按钮：次要样式，hover 时描边转金。
+func _draw_shop_leave_button() -> void:
+	var r := _shop_leave_rect()
+	var hot := r.has_point(get_local_mouse_position())
+	Art.round_rect(self, r, 12.0, Color(Art.PANEL, 0.95) if not hot else Color(Art.PANEL_HI, 0.98),
+		Color(Art.GOLD, 0.75) if hot else Color(Art.PANEL_EDGE, 0.95), 1.5)
+	Art.text(self, Vector2(r.position.x, r.position.y + 15), "离开商店", 13,
+		Art.GOLD if hot else Art.CREAM, true, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+## 「已拥有」的对勾徽章。
+func _draw_check_badge(at: Vector2) -> void:
+	Art.circle(self, at, 14.0, Color(Art.GOLD, 0.95))
+	Art.circle(self, at, 14.0, Color(0, 0, 0, 0), 1.5, Color(Art.INK, 0.6))
+	Art.limb(self, at + Vector2(-5.5, 0), at + Vector2(-1.5, 4.5), 2.6, Art.INK, 0.0)
+	Art.limb(self, at + Vector2(-1.5, 4.5), at + Vector2(6, -4.5), 2.6, Art.INK, 0.0)
+
+
+## 按字宽折行（中文按 1 个字算；连续的 ASCII 数字/字母当成一个词，不拆开）。
 func _wrap_text(text: String, per_line: int) -> Array:
 	var out: Array = []
 	var line := ""
-	for ch in text:
-		line += String(ch)
-		if line.length() >= per_line:
+	for word in _split_words(text):
+		var w := String(word)
+		if line == "":
+			line = w
+		elif line.length() + w.length() <= per_line:
+			line += w
+		else:
 			out.append(line)
-			line = ""
+			line = w
+		while line.length() > per_line:
+			out.append(line.substr(0, per_line))
+			line = line.substr(per_line)
 	if line != "":
 		out.append(line)
+	return out
+
+
+## 把文本切成「词」：中文单字成词，连续的 ASCII 数字/字母算一个词。
+func _split_words(text: String) -> Array:
+	var out: Array = []
+	var buf := ""
+	for ch in text:
+		var s := String(ch)
+		if s == " ":
+			if buf != "":
+				out.append(buf)
+				buf = ""
+			out.append(" ")
+			continue
+		if s.unicode_at(0) < 128:
+			buf += s
+			continue
+		if buf != "":
+			out.append(buf)
+			buf = ""
+		out.append(s)
+	if buf != "":
+		out.append(buf)
 	return out
 
 
@@ -471,12 +787,26 @@ func _tavern_click(pos: Vector2) -> void:
 		_tavern_open = false
 
 
+## 当前事件站是哪张卡：campfire / thorns / priest（冒险者日志走单独的 _journal_open）。
+func _event_kind() -> String:
+	return String(RunState.current_node().get("kind", ""))
+
+
 func _event_click(pos: Vector2) -> void:
-	if _camp_heal_rect().has_point(pos):
-		RunState.finish_event("heal")
+	var kind := _event_kind()
+	var thorns := kind == "thorns"
+	var priest := kind == "priest"
+	if _event_top_rect().has_point(pos):
+		if priest:
+			# 金币不够：点了没反应，卡片留着，只能选「离开」
+			if not RunState.can_pay_priest():
+				return
+			RunState.finish_event("priest")
+		else:
+			RunState.finish_event("thorns" if thorns else "heal")
 		_event_open = false
-	elif _camp_hp_rect().has_point(pos):
-		RunState.finish_event("max_hp")
+	elif _event_bottom_rect().has_point(pos):
+		RunState.finish_event("leave" if thorns or priest else "max_hp")
 		_event_open = false
 
 
@@ -486,6 +816,9 @@ func _chest_click(pos: Vector2) -> void:
 	if _chest_stage == 0:
 		_chest_reward = RunState.finish_event("chest")
 		_chest_stage = 1
+		if _chest_reward != "":
+			var cp := _chest_panel_rect()
+			_fly_treasure(_chest_reward, Vector2(cp.position.x + cp.size.x * 0.5, cp.position.y + 152))
 	else:
 		_chest_open = false
 		_chest_stage = 0
@@ -516,10 +849,10 @@ func _promo_options() -> Array:
 				"desc": "单体 150% 伤害", "extra": "射程 +1 格"},
 		]
 	return [
-		{"kind": "shield", "name": "盾 兵", "skill": "格挡",
-			"desc": "100% 伤害 + 12 点护盾", "extra": ""},
-		{"kind": "axe", "name": "斧 兵", "skill": "力劈",
-			"desc": "面前 3 格 120% 伤害", "extra": ""},
+		{"kind": "shield", "name": "盾 兵", "skill": "叠甲",
+			"desc": "获得 70% 攻击的护甲", "extra": ""},
+		{"kind": "axe", "name": "斧 兵", "skill": "旋风斩",
+			"desc": "周围 8 格 150% 伤害", "extra": ""},
 	]
 
 
@@ -552,8 +885,13 @@ func _draw_book_icon(c: Vector2) -> void:
 			Color("8a7a5e"), 0.0)
 
 
+## 日志卡上可点的那个框：有事件卡图时是底部选项框，否则是旧面板的按钮。
+func _journal_hot_rect() -> Rect2:
+	return _event_bottom_rect() if _journal_tex != null else _journal_btn_rect()
+
+
 func _journal_click(pos: Vector2) -> void:
-	if not _journal_btn_rect().has_point(pos):
+	if not _journal_hot_rect().has_point(pos):
 		return
 	if _journal_stage == 0:
 		RunState.finish_event("journal")
@@ -564,6 +902,15 @@ func _journal_click(pos: Vector2) -> void:
 
 
 func _draw_journal_panel() -> void:
+	if _journal_tex != null:
+		# 抽到冒险者日志：整屏铺事件卡原图，底部一个选项框（和篝火 / 荆棘金币同一套）
+		_draw_event_card(_journal_tex)
+		if _journal_stage == 1:
+			_draw_journal_result()
+		_draw_event_choice(_event_bottom_rect(),
+			"翻开日志（全队每人+%d经验）" % RunState.JOURNAL_XP if _journal_stage == 0 else "继续赶路")
+		return
+	# 没有事件卡图时退回原来的小面板
 	Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.55))
 	var p := _journal_panel_rect()
 	Art.round_rect(self, p, 22.0, Color(Art.PANEL_HI, 0.98), Color("8f9bd8"), 2.0)
@@ -591,6 +938,26 @@ func _draw_journal_panel() -> void:
 					Art.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
 				y += 24.0
 		_draw_panel_button(_journal_btn_rect(), "收下", true)
+
+
+## 日志翻开后的结果：图上居中一块半透明底板，写经验和升级。
+func _draw_journal_result() -> void:
+	var r := Rect2(520, 250, 560, 220)
+	Art.round_rect(self, r, 22.0, Color(Art.PANEL_HI, 0.92), Color("8f9bd8"), 2.0)
+	Art.round_rect(self, r.grow(-8.0), 16.0, Color(0, 0, 0, 0), Color("8f9bd8", 0.18), 1.0)
+	Art.text(self, Vector2(r.position.x, r.position.y + 20), "全队经验 +%d" % RunState.JOURNAL_XP,
+		28, Art.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var ups: Array = RunState.last_level_ups
+	if ups.is_empty():
+		Art.text(self, Vector2(r.position.x, r.position.y + 88),
+			"日志里记着前人的见闻，大家都学到了东西。", 12, Art.MUTED, false,
+			HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	else:
+		var y := r.position.y + 78
+		for i in mini(ups.size(), 4):
+			Art.text(self, Vector2(r.position.x, y), "升级！" + String(ups[i]), 14,
+				Art.GOLD, true, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			y += 24.0
 
 
 func _draw_promo_panel() -> void:
@@ -641,7 +1008,20 @@ func _draw_promo_card(r: Rect2, opt: Dictionary) -> void:
 			false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
-func _activate_current() -> void:
+## 点当前站：先淡出到黑，再进站（开面板或切到战斗），然后淡入。
+func _activate_current(lane: int) -> void:
+	if _fading:
+		return
+	_fading = true
+	Fade.transition(self, func() -> void:
+		_fading = false
+		_enter_current(lane))
+
+
+func _enter_current(lane: int) -> void:
+	# 分叉口：点哪一站就走哪条路，选定后锁定，另一条路变淡
+	if RunState.at_fork():
+		RunState.choose_lane(lane)
 	match RunState.current_screen():
 		"tavern":
 			RunState.enter_tavern()
@@ -659,7 +1039,7 @@ func _activate_current() -> void:
 		"journal":
 			_journal_open = true
 			_journal_stage = 0
-		"campfire":
+		"campfire", "thorns", "priest":
 			_event_open = true
 		_:
 			# 进战斗前结算「蛋糕」（BOSS 战回血）
@@ -683,7 +1063,6 @@ func _draw() -> void:
 		_draw_moon()
 		_draw_forest_back()
 		_draw_fog()
-	_draw_glow()
 	_draw_embers()
 	_draw_path()
 	_draw_nodes()
@@ -705,18 +1084,6 @@ func _draw() -> void:
 		_draw_failure()
 	elif RunState.is_complete():
 		_draw_complete()
-	else:
-		_draw_reset()
-
-
-func _draw_glow() -> void:
-	if RunState.is_complete():
-		return
-	var c := _node_pos(RunState.progress)
-	draw_texture_rect(_halo, Rect2(c - Vector2(190, 190), Vector2(380, 380)), false,
-		Color(Art.PURPLE, 0.32))
-	draw_texture_rect(_halo, Rect2(c - Vector2(95, 95), Vector2(190, 190)), false,
-		Color(Art.PURPLE_SOFT, 0.20))
 
 
 func _draw_embers() -> void:
@@ -788,47 +1155,92 @@ func _draw_fog() -> void:
 
 func _draw_path() -> void:
 	for i in RunState.NODE_COUNT - 1:
-		var a := _node_pos(i)
-		var b := _node_pos(i + 1)
-		var cleared := i < RunState.progress
-		var col := Color(Art.GOLD, 0.55) if cleared else Color(Art.PURPLE_SOFT, 0.20)
-		for k in range(1, 13):
-			var t := float(k) / 13.0
-			var p := a.lerp(b, t) + Vector2(0, sin(t * PI) * 5.0)
-			Art.circle(self, p, 2.2 if cleared else 1.7, col, 0.0, Art.INK, 8)
+		if i < RunState.FORK_FROM - 1:
+			_draw_path_seg(i, Vector2i(i, 0), Vector2i(i + 1, 0))
+		elif i == RunState.FORK_FROM - 1:
+			# 分叉口：第 7 站分出上下两条
+			for lane in 2:
+				_draw_path_seg(i, Vector2i(i, 0), Vector2i(i + 1, lane))
+		else:
+			for lane in 2:
+				_draw_path_seg(i, Vector2i(i, lane), Vector2i(i + 1, lane))
+
+
+## 第 i 站到第 i+1 站之间的一段虚线（from_node / to_node = 两端的节点）。
+func _draw_path_seg(i: int, from_node: Vector2i, to_node: Vector2i) -> void:
+	var dimmed := _is_dimmed(to_node.x, to_node.y)
+	var cleared := i < RunState.progress and not dimmed
+	# 走过的路：金色珠子带一圈淡描边；没走的路：淡紫小点；没选的那条路：更淡
+	var fill := Color(Art.GOLD, 1.0) if cleared else Color(Art.PURPLE, 0.60)
+	var edge := Color(Art.INK, 0.40)
+	var edge_w := PATH_DOT_EDGE if cleared else 0.0
+	var radius := PATH_DOT_R
+	if dimmed:
+		fill = Color(Art.PURPLE, 0.32)
+		radius = PATH_DOT_R - 0.3
+	# 上下两条路的弧度镜像，分叉口两段才对称
+	var sag := -5.0 if (to_node.x >= RunState.FORK_FROM and to_node.y == RunState.LANE_UP) else 5.0
+	var a := _node_pos(from_node.x, from_node.y)
+	var b := _node_pos(to_node.x, to_node.y)
+	for k in range(1, PATH_DOTS + 1):
+		var t := float(k) / float(PATH_DOTS + 1)
+		var p := a.lerp(b, t) + Vector2(0, sin(t * PI) * sag)
+		# 图标底下的小点不画：已清站的图标是半透明的，画了会透出来
+		if p.distance_to(a) < PATH_DOT_CLEAR or p.distance_to(b) < PATH_DOT_CLEAR:
+			continue
+		Art.circle(self, p, radius, fill, edge_w, edge, 10)
 
 
 func _draw_nodes() -> void:
 	for i in RunState.NODE_COUNT:
-		_draw_node(i)
+		if i < RunState.FORK_FROM:
+			_draw_node(i, 0)
+		else:
+			for lane in 2:
+				_draw_node(i, lane)
 
 
-func _draw_node(i: int) -> void:
-	var pos := _node_pos(i)
-	var r := _node_radius(i)
-	var boss: bool = RunState.nodes[i]["boss"]
-	var cleared := i < RunState.progress
-	var current := i == RunState.progress and not RunState.is_complete()
-	var tavern := _is_tavern(i)
-	var elite := _is_elite(i)
+func _draw_node(i: int, lane: int) -> void:
+	var pos := _node_pos(i, lane)
+	var r := _node_radius(i, lane)
+	var cleared := _is_cleared(i, lane)
+	# 没走过的站：图标轻微上下漂浮；走过的站定住不动
+	if not cleared:
+		pos.y += sin(_t * BOB_SPEED + float(i) * BOB_PHASE + float(lane) * 1.9) * BOB_AMP
+	var current := _is_enterable(i, lane)
+	var dimmed := _is_dimmed(i, lane)
+	var tavern := _is_tavern(i, lane)
+	var elite := _is_elite(i, lane)
+	# 已清站淡到 45%，没选的那条路淡到 32%
+	var face := 1.0
+	if cleared:
+		face = 0.45
+	elif dimmed:
+		face = 0.32
+	var tint := Color(1, 1, 1, face)
 
 	# 地图图标不再画落地阴影
 
 	# 事件节点是纯墨迹：不加描边圈（靠底下的光晕 + 旗帜 + 站名标识当前站）
-	var ink_only := (_is_event(i) and _event_tex != null) \
-		or (_is_tavern(i) and _tavern_tex != null)
+	var ink_only := (_is_event(i, lane) and _event_tex != null) \
+		or (_is_tavern(i, lane) and _tavern_tex != null) \
+		or (_is_plain_battle(i, lane) and _battle_tex != null) \
+		or (_is_elite(i, lane) and _elite_tex != null) \
+		or (_is_shop(i, lane) and _shop_tex != null) \
+		or (_is_chest(i, lane) and _chest_tex != null) \
+		or (_is_boss(i, lane) and _boss_tex != null)
 	if current and not ink_only:
 		var pulse := 0.5 + 0.5 * sin(_t * 3.0)
 		Art.circle(self, pos, r + 6.0 + pulse * 4.0, Color(0, 0, 0, 0.0), 2.5,
 			Color(Art.PURPLE_SOFT, 0.45 + 0.3 * pulse), 40)
 
-	var fill := Art.PANEL
-	var ring := Color(Art.PANEL_EDGE, 0.9)
-	var glyph_col := Color(Art.MUTED, 0.5)
+	var fill := Color(Art.PANEL, face)
+	var ring := Color(Art.PANEL_EDGE, 0.9 * face)
+	var glyph_col := Color(Art.MUTED, 0.5 * face)
 	if cleared:
-		fill = Color("2b2342")
-		ring = Color(Art.GOLD, 0.65)
-		glyph_col = Color(Art.GOLD, 0.9)
+		fill = Color("2b2342", face)
+		ring = Color(Art.GOLD, 0.65 * face)
+		glyph_col = Color(Art.GOLD, 0.9 * face)
 	elif current:
 		fill = Art.PURPLE_DEEP
 		ring = Art.PURPLE_SOFT
@@ -836,15 +1248,11 @@ func _draw_node(i: int) -> void:
 
 	if tavern:
 		if _tavern_tex != null:
-			# 酒馆：手绘酒杯（按原图比例缩放，别拉扁），无边框无底
-			var tex_size := _tavern_tex.get_size()
-			var longest := maxf(tex_size.x, tex_size.y)
-			var k := (r * 2.6) / maxf(1.0, longest)
-			var tw := tex_size.x * k
-			var th := tex_size.y * k
-			var t_col := Color(1, 1, 1, 1.0) if not cleared else Color(1, 1, 1, 0.45)
+			# 酒馆：图标。原图 1024px，画 64px 正好取第 4 级 mip（1:1），
+			# 左上角再对齐到整像素，缩放不产生锯齿。
+			var t_origin := Vector2(roundf(pos.x - TAVERN_MARK * 0.5), roundf(pos.y - TAVERN_MARK * 0.5))
 			draw_texture_rect(_tavern_tex,
-				Rect2(pos - Vector2(tw, th) * 0.5, Vector2(tw, th)), false, t_col)
+				Rect2(t_origin, Vector2(TAVERN_MARK, TAVERN_MARK)), false, tint)
 		else:
 			var side := r * 1.86
 			Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
@@ -852,26 +1260,41 @@ func _draw_node(i: int) -> void:
 			var glyph := "酒"
 			var gw := Art.measure(glyph, 15, true)
 			Art.text(self, pos + Vector2(-gw * 0.5, -10.0), glyph, 15, glyph_col, true)
-	elif _is_chest(i):
-		# 宝箱：圆角方块 + 「宝」
+	elif _is_chest(i, lane) and _chest_tex != null:
+		# 宝箱：图标。原图 1024px，画 64px 正好取第 4 级 mip（1:1），
+		# 左上角再对齐到整像素，缩放不产生锯齿。
+		var c_origin := Vector2(roundf(pos.x - CHEST_MARK * 0.5), roundf(pos.y - CHEST_MARK * 0.5))
+		draw_texture_rect(_chest_tex, Rect2(c_origin, Vector2(CHEST_MARK, CHEST_MARK)), false, tint)
+	elif _is_chest(i, lane):
+		# 宝箱（图标缺失时）：圆角方块 + 「宝」
 		var side := r * 1.86
 		Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
 			10.0, fill, ring, 2.5)
 		var glyph := "宝"
 		var gw := Art.measure(glyph, 15, true)
-		var e_col := Color("f0c060") if not cleared else glyph_col
+		var e_col := Color("f0c060", face) if not cleared else glyph_col
 		Art.text(self, pos + Vector2(-gw * 0.5, -10.0), glyph, 15, e_col, true)
-	elif _is_shop(i):
-		# 商店：圆角方块 + 「商」
+	elif _is_shop(i, lane) and _shop_tex != null:
+		# 商店：图标。原图 1024px，画 64px 正好取第 4 级 mip（1:1），
+		# 左上角再对齐到整像素，缩放不产生锯齿。
+		var sh_origin := Vector2(roundf(pos.x - SHOP_MARK * 0.5), roundf(pos.y - SHOP_MARK * 0.5))
+		draw_texture_rect(_shop_tex, Rect2(sh_origin, Vector2(SHOP_MARK, SHOP_MARK)), false, tint)
+	elif _is_shop(i, lane):
+		# 商店（图标缺失时）：圆角方块 + 「商」
 		var side := r * 1.86
 		Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
 			10.0, fill, ring, 2.5)
 		var glyph := "商"
 		var gw := Art.measure(glyph, 15, true)
-		var s_col := Color("f0c060") if not cleared else glyph_col
+		var s_col := Color("f0c060", face) if not cleared else glyph_col
 		Art.text(self, pos + Vector2(-gw * 0.5, -10.0), glyph, 15, s_col, true)
+	elif elite and _elite_tex != null:
+		# 精英：图标。原图 1024px，画 64px 正好取第 4 级 mip（1:1），
+		# 左上角再对齐到整像素，缩放不产生锯齿。
+		var el_origin := Vector2(roundf(pos.x - ELITE_MARK * 0.5), roundf(pos.y - ELITE_MARK * 0.5))
+		draw_texture_rect(_elite_tex, Rect2(el_origin, Vector2(ELITE_MARK, ELITE_MARK)), false, tint)
 	elif elite:
-		# 一级精英：菱形 + 「精」
+		# 精英（图标缺失时）：菱形 + 「精」
 		var d := r * 1.05
 		var pts := PackedVector2Array([
 			pos + Vector2(0, -d * 1.2), pos + Vector2(d * 1.2, 0),
@@ -883,46 +1306,89 @@ func _draw_node(i: int) -> void:
 		var e_ring := ring
 		var e_glyph := glyph_col
 		if not cleared:
-			e_ring = Color(Art.CRIMSON, 0.9)
-			e_glyph = Art.CREAM
+			e_ring = Color(Art.CRIMSON, 0.9 * face)
+			e_glyph = Color(Art.CREAM, face)
 		draw_polyline(outline, e_ring, 2.5, true)
 		var glyph := "精"
 		var gw := Art.measure(glyph, 14, true)
 		Art.text(self, pos + Vector2(-gw * 0.5, -8.0), glyph, 14, e_glyph, true)
-	elif _is_event(i):
+	elif _is_event(i, lane):
 		# 事件：只有毛笔问号（无边框、无底），像画在羊皮纸上
 		if _event_tex != null:
 			var gs := r * 2.0
-			var e_col := Color(1, 1, 1, 1.0) if not cleared else Color(1, 1, 1, 0.45)
 			draw_texture_rect(_event_tex,
-				Rect2(pos - Vector2(gs, gs) * 0.5, Vector2(gs, gs)), false, e_col)
+				Rect2(pos - Vector2(gs, gs) * 0.5, Vector2(gs, gs)), false, tint)
 		else:
 			var side := r * 1.86
 			Art.round_rect(self, Rect2(pos - Vector2(side, side) * 0.5, Vector2(side, side)),
 				10.0, fill, ring, 2.5)
 			var glyph := "?"
 			var gw := Art.measure(glyph, 16, true)
-			var e_col2 := Color("d9c7a3") if not cleared else glyph_col
+			var e_col2 := Color("d9c7a3", face) if not cleared else glyph_col
 			Art.text(self, pos + Vector2(-gw * 0.5, -11.0), glyph, 16, e_col2, true)
+	elif _is_plain_battle(i, lane) and _battle_tex != null:
+		# 普通战斗：交叉双剑。原图 1024px，画 64px 正好取第 4 级 mip（1:1），
+		# 左上角再对齐到整像素，缩放不产生锯齿。
+		var b_origin := Vector2(roundf(pos.x - BATTLE_MARK * 0.5), roundf(pos.y - BATTLE_MARK * 0.5))
+		draw_texture_rect(_battle_tex, Rect2(b_origin, Vector2(BATTLE_MARK, BATTLE_MARK)), false, tint)
+	elif _is_boss(i, lane) and _boss_tex != null:
+		# BOSS：图标。原图 1024px，画 64px 正好取第 4 级 mip（1:1），
+		# 左上角再对齐到整像素，缩放不产生锯齿。
+		var bo_origin := Vector2(roundf(pos.x - BOSS_MARK * 0.5), roundf(pos.y - BOSS_MARK * 0.5))
+		draw_texture_rect(_boss_tex, Rect2(bo_origin, Vector2(BOSS_MARK, BOSS_MARK)), false, tint)
 	else:
 		Art.circle(self, pos, r, fill, 2.5, ring, 36)
 		var label := str(i + 1)
 		var tw := Art.measure(label, 14, true)
 		Art.text(self, pos + Vector2(-tw * 0.5, -8.0), label, 14, glyph_col, true)
 
-	if cleared:
-		var c := pos + Vector2(r * 0.55, r * 0.55)
-		Art.circle(self, c, 8.0, Color(Art.PANEL, 0.95), 1.5, Color(Art.GOLD, 0.8), 18)
-		draw_polyline(PackedVector2Array([c + Vector2(-3.5, 0.5), c + Vector2(-1.0, 3.0),
-			c + Vector2(4.0, -3.0)]), Art.GOLD, 2.0, true)
-	elif current:
-		_draw_banner(pos, r)
-		var title := "第 %d 站" % (i + 1)
-		var w := Art.measure(title, 13, true)
-		_ink_text(pos + Vector2(-w * 0.5, -r - 34.0), title, 13, Art.GOLD, true)
+	# 鼠标悬停在当前可进入的那一站：绕图标画一圈毛笔红圈
+	if current and _hover == Vector2i(i, lane) and _ring_t > 0.0:
+		_draw_brush_ring(pos, maxf(BRUSH_RING_R, r + 8.0), _ring_t / BRUSH_RING_TIME)
 
-	if boss:
-		_draw_crown(pos + Vector2(0, -r - 14.0))
+
+## 毛笔圈：沿半径绕一圈，起笔粗、收笔细，边缘带点毛糙，另加几道笔毛丝。
+## progress 0→1 表示这一笔从起笔画到哪了。
+func _draw_brush_ring(center: Vector2, radius: float, progress: float) -> void:
+	var p := 1.0 - pow(1.0 - clampf(progress, 0.0, 1.0), 2.0)   # 先快后慢，像手腕一带而过
+	if p <= 0.02:
+		return
+	var steps := 72
+	var span := TAU * 0.93          # 留一个小缺口，像一笔收尾
+	var a0 := -PI * 0.5 + 0.45      # 起笔位置
+	var last := int(steps * p)
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for k in last + 1:
+		var u := float(k) / float(steps)
+		var a := a0 + span * u
+		# 起笔按下去最粗，行笔中段略细，收笔提起来变细
+		var w := 5.4 * (0.5 + 0.8 * pow(1.0 - u, 0.7)) * (0.88 + 0.12 * sin(u * 21.0))
+		# 边缘毛糙：半径带一点固定的起伏
+		var wob := 0.8 * sin(a * 7.0 + 1.3) + 0.45 * sin(a * 17.0)
+		var dir := Vector2(cos(a), sin(a))
+		outer.append(center + dir * (radius + w * 0.5 + wob))
+		inner.append(center + dir * (radius - w * 0.5 + wob * 0.6))
+	if outer.size() < 3:
+		return
+	var band := PackedVector2Array()
+	band.append_array(outer)
+	for k in range(inner.size() - 1, -1, -1):
+		band.append(inner[k])
+	var red := Color(Art.CRIMSON, 0.92)
+	draw_colored_polygon(band, red)
+	# 起笔的顿点
+	draw_circle(center + Vector2(cos(a0), sin(a0)) * radius, 3.3, red)
+	# 笔毛丝：几道更深的细弧，只画一部分
+	var dark := Color(Art.CRIMSON.darkened(0.38), 0.55)
+	var streaks: Array = [[-1.0, 0.10, 0.50], [0.1, 0.30, 0.75], [1.0, 0.50, 0.90]]
+	for s in streaks:
+		var u0 := float(s[1])
+		var u1 := minf(float(s[2]), p)
+		if u1 <= u0:
+			continue
+		draw_arc(center, radius + float(s[0]), a0 + span * u0, a0 + span * u1,
+			24, dark, 1.2, true)
 
 
 ## 羊皮纸浅底上用的文字：先画一层暗色描边，再画本色，保证对比度。
@@ -933,21 +1399,28 @@ func _ink_text(pos: Vector2, txt: String, size: int, col: Color, bold := false,
 	Art.text(self, pos, txt, size, col, bold, align, width)
 
 
-func _draw_banner(pos: Vector2, r: float) -> void:
-	var base := pos + Vector2(r + 6.0, -r * 0.9)
-	var top := base + Vector2(0, -30.0)
-	Art.limb(self, base, top, 2.0, Art.GOLD, 1.0)
-	var wave := sin(_t * 3.2) * 2.0
-	Art.blob(self, PackedVector2Array([
-		top, top + Vector2(21, 6 + wave), top + Vector2(0, 13),
-	]), Art.CRIMSON, Art.INK, 1.6)
+## 宝物栏里第 i 件宝物的格子（和 _draw_top_bars 的排法是同一套）。
+func _treasure_slot_rect(i: int) -> Rect2:
+	var y := TOP_BAR_H + (TREASURE_BAR_H - TREASURE_ICON) * 0.5
+	return Rect2(24.0 + float(i) * (TREASURE_ICON + 10.0), y, TREASURE_ICON, TREASURE_ICON)
 
 
-func _draw_crown(c: Vector2) -> void:
-	Art.blob(self, PackedVector2Array([
-		c + Vector2(-11, 4), c + Vector2(-11, -4), c + Vector2(-5, 1),
-		c + Vector2(0, -7), c + Vector2(5, 1), c + Vector2(11, -4), c + Vector2(11, 4),
-	]), Art.GOLD, Art.INK, 1.8)
+## 宝物入账的特效：虚影从 at 飞到宝物栏里它自己的那一格。
+func _fly_treasure(id: String, at: Vector2) -> void:
+	var slot := RunState.treasures.find(id)
+	if slot < 0:
+		return
+	var icon := String(RunState.TREASURES.get(id, {}).get("icon", ""))
+	TreasureFly.play(self, icon, at, _treasure_slot_rect(slot))
+
+
+## 宝物的机制生效：在宝物栏那一格播一下虚影（由小变大、越来越透明）。
+func _pulse_treasure(id: String) -> void:
+	var slot := RunState.treasures.find(id)
+	if slot < 0:
+		return
+	var icon := String(RunState.TREASURES.get(id, {}).get("icon", ""))
+	TreasureFly.pulse(self, icon, _treasure_slot_rect(slot))
 
 
 ## 顶部栏：第一栏左侧显示金币，第二栏半透明放已获得的宝物（大图标、无边框）。
@@ -970,53 +1443,115 @@ func _draw_top_bars() -> void:
 	draw_rect(bar2, Color(0, 0, 0, TOP_BAR_ALPHA), true)
 
 	_refresh_treasure_texs()
-	var x := 24.0
-	var y := TOP_BAR_H + (TREASURE_BAR_H - TREASURE_ICON) * 0.5
+	var slot := 0
 	for id in RunState.treasures:
 		var key := String(id)
 		if _treasure_tex.has(key):
-			draw_texture_rect(_treasure_tex[key],
-				Rect2(Vector2(x, y), Vector2(TREASURE_ICON, TREASURE_ICON)), false)
-		x += TREASURE_ICON + 10.0
+			draw_texture_rect(_treasure_tex[key], _treasure_slot_rect(slot), false)
+		slot += 1
 
 func _draw_hint() -> void:
 	_ink_text(Vector2(0, 792), "点击发光的站点：进战斗，或进酒馆休息 / 招募", 12,
 		Color("f9f0d8", 0.96), false, HORIZONTAL_ALIGNMENT_CENTER, W)
 
 
-func _draw_reset() -> void:
-	var r := _reset_rect()
-	var hot := r.has_point(get_local_mouse_position())
-	_ink_text(Vector2(r.position.x, r.position.y), "重新开始远征", 11,
-		Color("ffb8a8", 1.0 if hot else 0.88), false, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x)
-
-
 # ---- 酒馆 ----
 
+## 整屏铺一张事件卡原图（按「填满」缩放，上下多出来的几像素裁掉），
+## 再补上顶部栏和底部压暗，给选项框垫底。
+func _draw_event_card(tex: Texture2D) -> void:
+	var ts := tex.get_size()
+	var s := maxf(W / ts.x, H / ts.y)
+	var dw := ts.x * s
+	var dh := ts.y * s
+	draw_texture_rect(tex, Rect2((W - dw) * 0.5, (H - dh) * 0.5, dw, dh), false)
+	# 整屏铺图会把顶部栏盖掉：图上再画一遍，金币栏和宝物栏照常可见
+	_draw_top_bars()
+	Art.gradient(self, Rect2(0, 600, W, 300), Color(0.03, 0.02, 0.05, 0.0),
+		Color(0.03, 0.02, 0.05, 0.74), 30)
+
+
 func _draw_event_panel() -> void:
-	Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.55))
-	var p := _event_panel_rect()
-	Art.round_rect(self, p, 22.0, Color(Art.PANEL_HI, 0.98), Color("f0a04a"), 2.0)
-	Art.round_rect(self, p.grow(-8.0), 16.0, Color(0, 0, 0, 0), Color("f0a04a", 0.15), 1.0)
-	Art.text(self, Vector2(p.position.x, p.position.y + 20), "遗留的篝火", 30, Color("f0a04a"),
-		true, HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
-	Art.text(self, Vector2(p.position.x, p.position.y + 58),
-		"火还没熄，旁边留着旧营地的痕迹。", 12, Art.MUTED, false,
-		HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
-	_draw_event_choice(_camp_heal_rect(), "取暖", "全员回复 30% 血量")
-	_draw_event_choice(_camp_hp_rect(), "加固行囊", "全员生命上限 +5")
+	var kind := _event_kind()
+	var thorns := kind == "thorns"
+	var priest := kind == "priest"
+	var tex := _campfire_tex
+	if thorns:
+		tex = _thorn_tex
+	elif priest:
+		tex = _priest_tex
+	if tex != null:
+		_draw_event_card(tex)
+	else:
+		# 没有事件卡图时退回原来的小面板
+		Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.55))
+		var p := _event_panel_rect()
+		Art.round_rect(self, p, 22.0, Color(Art.PANEL_HI, 0.98), Color("f0a04a"), 2.0)
+		Art.round_rect(self, p.grow(-8.0), 16.0, Color(0, 0, 0, 0), Color("f0a04a", 0.15), 1.0)
+		var title := "遗留的篝火"
+		var desc := "火还没熄，旁边留着旧营地的痕迹。"
+		if thorns:
+			title = "荆棘金币"
+			desc = "荆棘丛里散落着金币。"
+		elif priest:
+			title = "路过的牧师"
+			desc = "一位路过的牧师愿意为你们治疗，只要一点香火钱。"
+		Art.text(self, Vector2(p.position.x, p.position.y + 20), title, 30, Color("f0a04a"),
+			true, HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
+		Art.text(self, Vector2(p.position.x, p.position.y + 58), desc, 12,
+			Art.MUTED, false, HORIZONTAL_ALIGNMENT_CENTER, p.size.x)
+	# 最下方两行选项框
+	if thorns:
+		_draw_event_choice(_event_top_rect(), "全队减10血，得到110金币")
+		_draw_event_choice(_event_bottom_rect(), "离开")
+	elif priest:
+		var can_pay := RunState.can_pay_priest()
+		var pay_label := "支付%d金币（全队回复%d%%血量）" % [
+			RunState.PRIEST_GOLD, int(round(RunState.PRIEST_HEAL * 100.0))]
+		if not can_pay:
+			pay_label += "　金币不足"
+		_draw_event_choice(_event_top_rect(), pay_label, can_pay)
+		_draw_event_choice(_event_bottom_rect(), "离开")
+	else:
+		_draw_event_choice(_event_top_rect(), "取暖（全队回复30%血量）")
+		_draw_event_choice(_event_bottom_rect(), "加固行囊（全队生命上限+5）")
 
 
-func _draw_event_choice(r: Rect2, title: String, desc: String) -> void:
-	var hot := r.has_point(get_local_mouse_position())
-	var fill := Art.PURPLE_DEEP.lerp(Art.PURPLE, 0.22)
+const CAMP_EDGE := Color("f0a04a")       # 篝火事件卡选项框的暖橙描边
+const CAMP_EDGE_HOT := Color("ffd98a")   # 悬停时的亮边
+
+
+## 事件卡选项框：深色底板 + 暖橙描边，一行靠左的文字；enabled = false 时压暗、点了没反应。
+func _draw_event_choice(r: Rect2, label: String, enabled: bool = true) -> void:
+	var hot := enabled and r.has_point(get_local_mouse_position())
+	var pulse := 0.5 + 0.5 * sin(_t * 3.2)
 	if hot:
-		fill = fill.lightened(0.12)
-	Art.round_rect(self, r, 12.0, fill, Art.PURPLE_SOFT if not hot else Art.CREAM, 1.8)
-	Art.text(self, Vector2(r.position.x, r.position.y + 12), title, 16, Art.CREAM, true,
-		HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	Art.text(self, Vector2(r.position.x, r.position.y + 38), desc, 11, Art.MUTED, false,
-		HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		# 悬停光晕：外圈三层，越往外越淡，带一点呼吸
+		for i in 3:
+			Art.round_rect(self, r.grow(3.0 + i * 4.0), 17.0 + i * 3.0, Color(0, 0, 0, 0),
+				Color(CAMP_EDGE, (0.26 - i * 0.07) * (0.7 + 0.3 * pulse)), 2.0)
+	# 投影 + 底板
+	Art.round_rect(self, Rect2(r.position + Vector2(0, 5), r.size), 14.0, Color(0, 0, 0, 0.42))
+	var fill := Color(0.07, 0.05, 0.09, 0.88)
+	var edge := Color(CAMP_EDGE, 0.66)
+	var ink := Art.CREAM
+	if hot:
+		fill = Color(0.17, 0.11, 0.13, 0.94)
+		edge = CAMP_EDGE_HOT
+		ink = Color("fff6e0")
+	elif not enabled:
+		# 点不动的选项：底板、描边和文字都压暗
+		fill = Color(0.05, 0.04, 0.06, 0.72)
+		edge = Color(CAMP_EDGE, 0.26)
+		ink = Color(Art.CREAM, 0.45)
+	Art.round_rect(self, r, 14.0, fill, edge, 2.2 if hot else 1.6)
+	Art.round_rect(self, r.grow(-5.0), 10.0, Color(0, 0, 0, 0), Color(Art.CREAM, 0.10), 1.0)
+	# 一行文字：靠左（左边留一点内边距），按字体实际高度在框里垂直居中
+	var f := Art.font(true)
+	var ty := r.position.y + (r.size.y - f.get_ascent(18) - f.get_descent(18)) * 0.5
+	Art.text(self, Vector2(r.position.x + 28.0, ty), label, 18,
+		ink, true, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 56.0)
+
 
 
 func _draw_tavern_panel() -> void:

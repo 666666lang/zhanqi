@@ -1,0 +1,36 @@
+{
+  "requests": [
+    {
+      "prompt": "Redraw Picture 1 in the anime style of Picture 2: clean cel-shaded line art, flat vivid colors, hand-painted anime background look. Keep the composition, the scene and all objects of Picture 1 unchanged.",
+      "reference_images": [
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp%2F2026-12-12%2Fa2b62528-93d8-4a1d-a5a5-bced166759a8.jpg?x-oss-credential=STS.NcJCoRzW6kFvPaVHWJrevAPKn%2F20261212%2Fcn-shanghai%2Foss%2Faliyun_v4_request&x-oss-date=20261212T015155Z&x-oss-expires=1549&x-oss-security-token=CAIShgN1q6Ft5B2yfSjIr6D%2FCNXml4gX3ISdUkfnrFcffuparpXgjDz2IHhMe3JhAOEcsv4ymmlW7%2F4flpx6U4dyQ0nGYdRt8pdHrh2nc4vMvZOo8KcdmoKmQ23WUkGqg5eJM7%2BoEI%2BNKrLyMVXWihJx2ONv9fEKkQD3X6eSgLtLM%2F41PGDhHxckaf5SIgx90rx4UVLaKfeqNDPzn2PUFzAGkwFgiGR5m8%2Fdq4%2FmnXi4tlDhzfIPrIncO4Wta9IWXK1ySNCoxud7BMGjuWxyk0Ebqfkr0fUdomia4YDAWgFrjk%2FYY7aOwLpGNxRkY6U2IalAocXnmOdw0u6pzNyvlE0cZLAPD36CGtn%2BmZOZAqyoOt8wbqn8IXfKyNyCLNys7g4tMXhBbgoSI4p7IHMoWEZwEGCDIKK3ZpsL9v8kn8NvuYFBMvodpz2AlbLirMg8Vqwui11RvBNo2qeE44LUOfjbM%2FZgXUUlWHBcXI2uZq54dytFipjD1mC8G1MmoDg50POWg7Ty0%2Fx3Ae0agAGwdlJ5cBd1gYvmBgCfwDe6lKiH305z5Squgopd5J8ImxOGtAZ03ICjihVhi6uhC8CqnzQPS36sKHTLTK7UPhNROGgwUAcLPWlvbViek5o5OU1trkftxbbilfilnmwEhuRmWyybJ%2B%2Bc1ooryOOGJUjGxkx5eOUFmsyT%2BP%2BC%2F3NPriAA&x-oss-signature=2fd749b20b51d168d73866438bbe2f1990a9a28893505cb3162586c38bea7857&x-oss-signature-version=OSS4-HMAC-SHA256",
+          "mime_type": "image/jpeg"
+        },
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp%2F2026-12-12%2Fe3419ade-e40e-4d41-b8b4-d01aa70e2f35.jpg?x-oss-credential=STS.NcJCoRzW6kFvPaVHWJrevAPKn%2F20261212%2Fcn-shanghai%2Foss%2Faliyun_v4_request&x-oss-date=20261212T015201Z&x-oss-expires=1543&x-oss-security-token=CAIShgN1q6Ft5B2yfSjIr6D%2FCNXml4gX3ISdUkfnrFcffuparpXgjDz2IHhMe3JhAOEcsv4ymmlW7%2F4flpx6U4dyQ0nGYdRt8pdHrh2nc4vMvZOo8KcdmoKmQ23WUkGqg5eJM7%2BoEI%2BNKrLyMVXWihJx2ONv9fEKkQD3X6eSgLtLM%2F41PGDhHxckaf5SIgx90rx4UVLaKfeqNDPzn2PUFzAGkwFgiGR5m8%2Fdq4%2FmnXi4tlDhzfIPrIncO4Wta9IWXK1ySNCoxud7BMGjuWxyk0Ebqfkr0fUdomia4YDAWgFrjk%2FYY7aOwLpGNxRkY6U2IalAocXnmOdw0u6pzNyvlE0cZLAPD36CGtn%2BmZOZAqyoOt8wbqn8IXfKyNyCLNys7g4tMXhBbgoSI4p7IHMoWEZwEGCDIKK3ZpsL9v8kn8NvuYFBMvodpz2AlbLirMg8Vqwui11RvBNo2qeE44LUOfjbM%2FZgXUUlWHBcXI2uZq54dytFipjD1mC8G1MmoDg50POWg7Ty0%2Fx3Ae0agAGwdlJ5cBd1gYvmBgCfwDe6lKiH305z5Squgopd5J8ImxOGtAZ03ICjihVhi6uhC8CqnzQPS36sKHTLTK7UPhNROGgwUAcLPWlvbViek5o5OU1trkftxbbilfilnmwEhuRmWyybJ%2B%2Bc1ooryOOGJUjGxkx5eOUFmsyT%2BP%2BC%2F3NPriAA&x-oss-signature=859a186d7a77dccb6aad4ae67ba6d5aa73e223ab1806704c7ceab851a4eaedfb&x-oss-signature-version=OSS4-HMAC-SHA256",
+          "mime_type": "image/jpeg"
+        }
+      ],
+      "aspect_ratio": "16:9",
+      "area": "2K",
+      "output_file": "adventurer-journal-ruined-house-anime"
+    },
+    {
+      "prompt": "Redraw Picture 1 in the anime style of Picture 2: clean cel-shaded line art, flat vivid colors, hand-painted anime background look. Keep the composition, the scene and all objects of Picture 1 unchanged.",
+      "reference_images": [
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp%2F2026-12-12%2F9c6ac857-e404-42f3-ae4d-f0d518cad8b5.jpg?x-oss-credential=STS.NcJCoRzW6kFvPaVHWJrevAPKn%2F20261212%2Fcn-shanghai%2Foss%2Faliyun_v4_request&x-oss-date=20261212T015158Z&x-oss-expires=1546&x-oss-security-token=CAIShgN1q6Ft5B2yfSjIr6D%2FCNXml4gX3ISdUkfnrFcffuparpXgjDz2IHhMe3JhAOEcsv4ymmlW7%2F4flpx6U4dyQ0nGYdRt8pdHrh2nc4vMvZOo8KcdmoKmQ23WUkGqg5eJM7%2BoEI%2BNKrLyMVXWihJx2ONv9fEKkQD3X6eSgLtLM%2F41PGDhHxckaf5SIgx90rx4UVLaKfeqNDPzn2PUFzAGkwFgiGR5m8%2Fdq4%2FmnXi4tlDhzfIPrIncO4Wta9IWXK1ySNCoxud7BMGjuWxyk0Ebqfkr0fUdomia4YDAWgFrjk%2FYY7aOwLpGNxRkY6U2IalAocXnmOdw0u6pzNyvlE0cZLAPD36CGtn%2BmZOZAqyoOt8wbqn8IXfKyNyCLNys7g4tMXhBbgoSI4p7IHMoWEZwEGCDIKK3ZpsL9v8kn8NvuYFBMvodpz2AlbLirMg8Vqwui11RvBNo2qeE44LUOfjbM%2FZgXUUlWHBcXI2uZq54dytFipjD1mC8G1MmoDg50POWg7Ty0%2Fx3Ae0agAGwdlJ5cBd1gYvmBgCfwDe6lKiH305z5Squgopd5J8ImxOGtAZ03ICjihVhi6uhC8CqnzQPS36sKHTLTK7UPhNROGgwUAcLPWlvbViek5o5OU1trkftxbbilfilnmwEhuRmWyybJ%2B%2Bc1ooryOOGJUjGxkx5eOUFmsyT%2BP%2BC%2F3NPriAA&x-oss-signature=68212f224ecdf4ac3193af86cf6dd529456e5681f62a44af06f1791220e2d98a&x-oss-signature-version=OSS4-HMAC-SHA256",
+          "mime_type": "image/jpeg"
+        },
+        {
+          "url": "https://matrix-internal-cn.oss-cn-shanghai.aliyuncs.com/user_file_upload_tmp%2F2026-12-12%2Fe3419ade-e40e-4d41-b8b4-d01aa70e2f35.jpg?x-oss-credential=STS.NcJCoRzW6kFvPaVHWJrevAPKn%2F20261212%2Fcn-shanghai%2Foss%2Faliyun_v4_request&x-oss-date=20261212T015201Z&x-oss-expires=1543&x-oss-security-token=CAIShgN1q6Ft5B2yfSjIr6D%2FCNXml4gX3ISdUkfnrFcffuparpXgjDz2IHhMe3JhAOEcsv4ymmlW7%2F4flpx6U4dyQ0nGYdRt8pdHrh2nc4vMvZOo8KcdmoKmQ23WUkGqg5eJM7%2BoEI%2BNKrLyMVXWihJx2ONv9fEKkQD3X6eSgLtLM%2F41PGDhHxckaf5SIgx90rx4UVLaKfeqNDPzn2PUFzAGkwFgiGR5m8%2Fdq4%2FmnXi4tlDhzfIPrIncO4Wta9IWXK1ySNCoxud7BMGjuWxyk0Ebqfkr0fUdomia4YDAWgFrjk%2FYY7aOwLpGNxRkY6U2IalAocXnmOdw0u6pzNyvlE0cZLAPD36CGtn%2BmZOZAqyoOt8wbqn8IXfKyNyCLNys7g4tMXhBbgoSI4p7IHMoWEZwEGCDIKK3ZpsL9v8kn8NvuYFBMvodpz2AlbLirMg8Vqwui11RvBNo2qeE44LUOfjbM%2FZgXUUlWHBcXI2uZq54dytFipjD1mC8G1MmoDg50POWg7Ty0%2Fx3Ae0agAGwdlJ5cBd1gYvmBgCfwDe6lKiH305z5Squgopd5J8ImxOGtAZ03ICjihVhi6uhC8CqnzQPS36sKHTLTK7UPhNROGgwUAcLPWlvbViek5o5OU1trkftxbbilfilnmwEhuRmWyybJ%2B%2Bc1ooryOOGJUjGxkx5eOUFmsyT%2BP%2BC%2F3NPriAA&x-oss-signature=859a186d7a77dccb6aad4ae67ba6d5aa73e223ab1806704c7ceab851a4eaedfb&x-oss-signature-version=OSS4-HMAC-SHA256",
+          "mime_type": "image/jpeg"
+        }
+      ],
+      "aspect_ratio": "16:9",
+      "area": "2K",
+      "output_file": "thorn-gold-bush-anime"
+    }
+  ]
+}

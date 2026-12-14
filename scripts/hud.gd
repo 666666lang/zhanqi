@@ -69,10 +69,10 @@ func _skill_text() -> String:
 	var u := _skill_unit()
 	if u == null:
 		return ""
-	if u.skill == "guard":
-		return "格挡　%d 气" % u.skill_cost
-	if u.skill == "cleave":
-		return "力劈　%d 气" % u.skill_cost
+	if u.skill == "fortify":
+		return "叠甲　%d 气" % u.skill_cost
+	if u.skill == "whirlwind":
+		return "旋风斩　%d 气" % u.skill_cost
 	if u.skill == "rapid":
 		return "速射　%d 气" % u.skill_cost
 	if u.skill == "aim":
@@ -293,7 +293,7 @@ func _draw_card(u: Battle.UnitData, rect: Rect2, active: bool) -> void:
 	if dead:
 		Art.text(self, rect.position + Vector2(18, stat_y), "已阵亡", stat_size, Art.CRIMSON, true)
 	else:
-		var stat_text := "攻 %d    速 %d    移 %d    暴 %d%%" % [u.atk_now(), u.spd_now(), u.move_range, u.crit]
+		var stat_text := "攻 %d    速 %d    移 %d    暴 %d%%" % [u.atk_now(), u.spd_now(), u.move_now(), u.crit]
 		if u.damage_reduce > 0:
 			stat_text += "    减伤 %d%%" % u.damage_reduce
 		if u.attack_range > 1:
@@ -350,6 +350,30 @@ func _draw_card(u: Battle.UnitData, rect: Rect2, active: bool) -> void:
 			stat_text += "    冲撞"
 			if u.skill_cd > 0:
 				stat_text += " CD%d" % u.skill_cd
+		if u.skill == "quake":
+			stat_text += "    震撼"
+			if u.skill_cd > 0:
+				stat_text += " CD%d" % u.skill_cd
+		if u.skill2 == "fossil":
+			stat_text += "    化石"
+			if u.skill2_cd > 0:
+				stat_text += " CD%d" % u.skill2_cd
+		if u.skill3 == "moss":
+			stat_text += "    苔藓"
+			if u.skill3_cd > 0:
+				stat_text += " CD%d" % u.skill3_cd
+		if u.skill == "flee":
+			stat_text += "    飞走"
+			if u.skill_cd > 0:
+				stat_text += " CD%d" % u.skill_cd
+			elif u.flee_turns > 0:
+				stat_text += " %d回合" % u.flee_turns
+		if u.skill4 == "tiger_roar":
+			stat_text += "    虎啸"
+			if u.skill4_cd > 0:
+				stat_text += " CD%d" % u.skill4_cd
+			elif u.tiger_roar_turns > 0:
+				stat_text += " %d回合" % u.tiger_roar_turns
 		if u.skill == "stun":
 			stat_text += "    眩晕斩"
 			if u.stun_cd > 0:

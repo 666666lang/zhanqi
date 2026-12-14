@@ -15,6 +15,8 @@ var hover := Vector2i(-1, -1)
 var reachable: Array[Vector2i] = []
 var targets: Array[Vector2i] = []
 var attack_cells: Array[Vector2i] = []
+var danger_cells: Array[Vector2i] = []   # 敌方范围伤害技能盖住的格子（红）
+var buff_cells: Array[Vector2i] = []     # 敌方范围增益技能盖住的格子（金）
 var interactive := false
 var obstacles: Array[Vector2i] = []
 var rocks: Array[Vector2i] = []
@@ -42,6 +44,8 @@ func _process(delta: float) -> void:
 	_t += delta
 	if interactive and (not reachable.is_empty() or not targets.is_empty()):
 		queue_redraw()
+	elif not danger_cells.is_empty() or not buff_cells.is_empty():
+		queue_redraw()
 
 
 func span() -> Vector2:
@@ -64,6 +68,22 @@ func clear_highlights() -> void:
 	targets.clear()
 	attack_cells.clear()
 	hover = Vector2i(-1, -1)
+	queue_redraw()
+
+
+## 敌方技能的范围标注：harmful = true 画红色（伤害），false 画金色（增益）。
+## 不走 clear_highlights()，由演出层在施法者回合结束时单独清掉。
+func show_skill_area(cells: Array[Vector2i], harmful: bool) -> void:
+	danger_cells = cells if harmful else []
+	buff_cells = [] if harmful else cells
+	queue_redraw()
+
+
+func clear_skill_area() -> void:
+	if danger_cells.is_empty() and buff_cells.is_empty():
+		return
+	danger_cells = []
+	buff_cells = []
 	queue_redraw()
 
 
@@ -196,6 +216,16 @@ static func draw_rock(ci: CanvasItem, pos: Vector2) -> void:
 
 func _draw() -> void:
 	var pulse := 0.5 + 0.5 * sin(_t * 3.2)
+
+	# 敌方技能范围：增益金、伤害红（施法者回合结束时清掉）
+	for c in buff_cells:
+		var r := _tile_rect(c).grow(-1)
+		Art.round_rect(self, r, 6.0, Color(0.95, 0.78, 0.30, 0.10 + 0.05 * pulse),
+			Color(1.0, 0.85, 0.40, 0.45 + 0.2 * pulse), 1.4)
+	for c in danger_cells:
+		var r := _tile_rect(c).grow(-1)
+		Art.round_rect(self, r, 6.0, Color(0.95, 0.22, 0.18, 0.13 + 0.07 * pulse),
+			Color(1.0, 0.36, 0.30, 0.55 + 0.25 * pulse), 1.6)
 
 	# 可移动格（金黄色）
 	for c in reachable:

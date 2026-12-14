@@ -31,6 +31,15 @@ const MINI := {
 	"goblin_recruit": {"file": "goblin_recruit", "idle": [0, 4], "walk": [1, 6], "attack": [3, 4], "hurt": [4, 2], "death": [5, 4]},
 	"goblin_warrior": {"file": "goblin_recruit", "idle": [0, 4], "walk": [1, 6], "attack": [3, 4], "hurt": [4, 2], "death": [5, 4]},
 	"wolf": {"file": "wolf", "scale": 3.2, "idle": [0, 4], "walk": [1, 6], "attack": [3, 5], "hurt": [6, 2], "death": [7, 4]},
+	"golem": {"file": "golem", "scale": 4.6, "idle": [0, 4], "walk": [1, 8], "attack": [3, 5],
+		"skill": [4, 5], "hurt": [5, 2], "death": [6, 7]},
+	# 森林石头人：2×2 的 BOSS，精灵和石头人同一套帧位，放大到约 4 格高
+	"forest_golem": {"file": "forest_golem", "scale": 7.0, "idle": [0, 4], "walk": [1, 8],
+		"attack": [3, 5], "skill": [4, 5], "hurt": [5, 2], "death": [6, 7]},
+	# 白虎：3×3 的 BOSS，精灵表是 11×7 格、每格 48×32（比 32×32 宽一格）
+	"white_tiger": {"file": "white_tiger", "fw": 48, "fh": 32, "scale": 5.4,
+		"idle": [0, 4], "walk": [1, 6], "attack": [3, 8], "skill": [4, 11],
+		"hurt": [5, 2], "death": [6, 6]},
 }
 const MINI_FPS := {"idle": 6.0, "walk": 8.4, "attack": 16.0, "hurt": 14.0, "death": 12.0}
 const MINI_SCALE := 3.8
@@ -159,15 +168,18 @@ func make_ghost() -> Node2D:
 	var row := int(a[0])
 	var idx := clampi(_anim_f, 0, int(a[1]) - 1)
 	var ms := float(tab.get("scale", MINI_SCALE))
+	var fw := float(tab.get("fw", 32))
+	var fh := float(tab.get("fh", 32))
 	var atlas := AtlasTexture.new()
 	atlas.atlas = _sheet
-	atlas.region = Rect2(idx * 32.0, row * 32.0, 32.0, 32.0)
+	atlas.region = Rect2(idx * fw, row * fh, fw, fh)
 	var spr := Sprite2D.new()
 	spr.texture = atlas
 	spr.centered = false
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	spr.scale = Vector2(-ms if _facing < 0 else ms, ms)
-	spr.position = Vector2(16.0 * ms if _facing < 0 else -16.0 * ms, -31.0 * ms)
+	spr.position = Vector2(fw * 0.5 * ms if _facing < 0 else -fw * 0.5 * ms,
+		-(fh - 1.0) * ms)
 	root.add_child(spr)
 	return root
 
@@ -277,9 +289,11 @@ func _draw() -> void:
 		var cols := int(a[1])
 		var idx := clampi(_anim_f, 0, cols - 1)
 		var ms := float(tab.get("scale", MINI_SCALE))
+		var fw := float(tab.get("fw", 32))
+		var fh := float(tab.get("fh", 32))
 		draw_texture_rect_region(_sheet,
-			Rect2(-16.0 * ms, -31.0 * ms, 32.0 * ms, 32.0 * ms),
-			Rect2(idx * 32.0, row * 32.0, 32.0, 32.0))
+			Rect2(-fw * 0.5 * ms, -(fh - 1.0) * ms, fw * ms, fh * ms),
+			Rect2(idx * fw, row * fh, fw, fh))
 		if promo != "":
 			_draw_promo_badge()
 		return

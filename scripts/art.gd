@@ -96,6 +96,22 @@ static func treasure_icon(ci: CanvasItem, center: Vector2, tint: Color,
 	circle(ci, center + Vector2(-2.2, -3.5), 1.4, Color(1, 1, 1, 0.6), 0.0)
 
 
+## 只画宝物图标贴图（不画底座边框），可按任意边长缩放。
+## modulate 用来把已买到的宝物画灰。返回是否画成功。
+static func treasure_glyph(ci: CanvasItem, center: Vector2, size: float, icon_path: String,
+		modulate := Color(1, 1, 1, 1)) -> bool:
+	if icon_path == "" or not ResourceLoader.exists(icon_path):
+		return false
+	if not _treasure_tex.has(icon_path):
+		_treasure_tex[icon_path] = load(icon_path)
+	var tex: Texture2D = _treasure_tex[icon_path]
+	if tex == null:
+		return false
+	ci.draw_texture_rect(tex, Rect2(center - Vector2(size, size) * 0.5, Vector2(size, size)),
+		false, modulate)
+	return true
+
+
 static func blob(ci: CanvasItem, pts: PackedVector2Array, fill: Color,
 		outline := INK, ow := 3.0) -> void:
 	poly(ci, pts, fill)

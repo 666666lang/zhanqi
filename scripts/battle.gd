@@ -17,6 +17,7 @@ signal skill_used(unit: UnitData, atk: int)
 signal charge_cast(unit: UnitData, target: UnitData, damage: int, pushed: bool)
 signal roar_cast(unit: UnitData)
 signal roar_hit(attacker: UnitData, target: UnitData, damage: int, stunned: bool)
+signal quake_cast(unit: UnitData, hits: Array)   # 石头人「震撼」：周围八格
 signal slash_cast(unit: UnitData, target: UnitData, damage: int, bleeding: bool)
 signal bled(unit: UnitData, damage: int)
 signal shield_gained(unit: UnitData, amount: int)
@@ -35,11 +36,18 @@ signal axe_throw_cast(unit: UnitData, targets: Array, damages: Array)
 signal rend_cast(unit: UnitData, target: UnitData, damage: int)
 signal stun_cast(attacker: UnitData, target: UnitData, damage: int)
 signal stun_skipped(unit: UnitData)
-signal guard_cast(unit: UnitData, target: UnitData, damage: int, shield: int)
-signal cleave_cast(unit: UnitData, dir: Vector2i, hits: Array)
+signal fortify_cast(unit: UnitData, shield: int)
+signal whirlwind_cast(unit: UnitData, hits: Array)
 signal rapid_cast(unit: UnitData, hits: Array)
 signal aim_cast(unit: UnitData, target: UnitData, damage: int)
 signal finished(player_won: bool)
+signal treasure_fx(id: String)   # 某件宝物的机制刚刚生效（给界面播特效用）
+signal fossil_cast(unit: UnitData, spawned: UnitData, rock: Vector2i)   # 森林石头人「化石」
+signal moss_cast(unit: UnitData, targets: Array, heals: Array)          # 森林石头人「苔藓」
+signal claw_cast(unit: UnitData, dir: Vector2i, hits: Array)               # 白虎「飞爪」
+signal flee_cast(unit: UnitData)                                              # 白虎「飞走」
+signal tiger_roar_cast(unit: UnitData)   # 白虎「虎啸」
+signal obstacles_changed()   # 障碍变了（石头被变成石头人）
 
 const GRID_X := 31          # 棋盘列数
 const GRID_Y := 25          # 棋盘行数
@@ -49,21 +57,35 @@ static var dodge_disabled := false  # 测试用：关掉闪避随机
 const CRIT_BASE := 5              # 基础暴击率（%）
 # 关底 BOSS「哥布林将军」
 const GENERAL_CRIT := 10           # 暴击率（%）
-const WARCRY_RANGE := 3
-const WARCRY_PCT := 20
+const WARCRY_RANGE := 4
+const WARCRY_PCT := 25
 const WARCRY_TURNS := 3
 const WARCRY_CD := 4
 const LEAP_RANGE := 4
 const LEAP_MULT := 1.5
 const LEAP_CD := 4
+const CLAW_PCT := 60             # 白虎「飞爪」：伤害 = 攻击的 60%
+const CLAW_BLEED := 35           # 飞爪：流血概率（%）
+const CLAW_BLEED_TURNS := 3      # 飞爪：流血持续回合（沿用刀手「劈砍」那套流血）
+const CLAW_BLEED_PCT := 3        # 飞爪：每次流血扣最大生命的百分比
+const CLAW_CD := 5               # 飞爪：冷却 5 回合
+const HOWL_ATK := 3              # 狼骑兵「嚎叫」：范围内的狼 +3 攻
+const HOWL_TURNS := 5            # 嚎叫：持续 5 回合
+const HOWL_RANGE := 5            # 嚎叫：范围 5 格
+const HOWL_CD := 4               # 嚎叫：冷却 4 回合
+const TIGER_ROAR_ATK := 4         # 白虎「虎啸」：攻击 +4
+const TIGER_ROAR_CRIT := 15       # 虎啸：暴击率 +15%
+const TIGER_ROAR_TURNS := 4       # 虎啸：持续 4 回合
+const TIGER_ROAR_CD := 6          # 虎啸：冷却 6 回合
+const FORTIFY_PCT := 70           # 盾兵「叠甲」：护甲 = 攻击的 70%
 
 const DODGE_BASE := 10            # 我方角色初始闪避（%）
 const SPLASH_BASE := 20           # 法师天赋「溅射」基础比例（%）
 const ICE_SLOW_RANGE := 3        # 寒冰宝石半径
 const ICE_SLOW_PCT := 30         # 减速比例（%）
 const ICE_SLOW_TURNS := 2        # 减速持续回合
-const THIEF_DODGE := 25           # 哥布林刺客自带闪避（%）
-const WOLF_DODGE := 15            # 狼的闪避（%）
+const THIEF_DODGE := 15           # 哥布林刺客自带闪避（%）
+const WOLF_DODGE := 20            # 狼的闪避（%）
 const RIDER_DODGE := 15           # 哥布林狼骑兵的闪避（%）
 const CRIT_PROMO := 10            # 我方转职后暴击率（%）
 const CRIT_ELITE := 10            # 精英敌人暴击率（%）
@@ -148,6 +170,24 @@ class UnitData:
 	var stunned := false      # 被眩晕：下一次行动直接跳过
 	var stun_cd := 0          # 眩晕斩剩余冷却
 	var stun_cd_max := 2      # 眩晕斩冷却回合数
+	var quake_pct := 200       # 震撼：周围八格各造成攻击力 N% 的伤害
+	var skill3 := ""          # 第三个主动技能（森林石头人的「苔藓」）
+	var skill3_cd := 0
+	var skill3_cd_max := 0
+	var moss_pct := 15        # 苔藓：回复生命上限的百分比
+	var fossil_spec: Dictionary = {}   # 化石：把石头变成什么单位
+	var size := 1             # 占地：1 = 1×1，2 = 2×2、3 = 3×3（cell 是左上角）
+	var flee_turns := 0       # 白虎「飞走」剩余回合：闪避 +flee_dodge、移动 +flee_move
+	var flee_max := 4
+	var flee_dodge := 15
+	var flee_move := 2
+	var skill4 := ""          # 第四个主动技能（白虎的「虎啸」）
+	var skill4_cd := 0
+	var skill4_cd_max := 0
+	var tiger_roar_turns := 0 # 白虎「虎啸」剩余回合：攻击 +tiger_roar_atk、暴击 +tiger_roar_crit
+	var tiger_roar_max := 4
+	var tiger_roar_atk := 4
+	var tiger_roar_crit := 15
 	var cell: Vector2i
 	var alive := true
 
@@ -161,6 +201,24 @@ class UnitData:
 
 	func can_skill2() -> bool:
 		return skill2 != "" and skill2_cd <= 0
+
+	func can_skill3() -> bool:
+		return skill3 != "" and skill3_cd <= 0
+
+	func can_skill4() -> bool:
+		return skill4 != "" and skill4_cd <= 0
+
+	## 实际暴击率（「虎啸」期间 +15%）
+	func crit_now() -> int:
+		return crit + (tiger_roar_crit if tiger_roar_turns > 0 else 0)
+
+	## 实际移动力（「飞走」期间 +2）
+	func move_now() -> int:
+		return move_range + (flee_move if flee_turns > 0 else 0)
+
+	## 实际闪避率（「飞走」期间 +15%）
+	func dodge_now() -> int:
+		return dodge + (flee_dodge if flee_turns > 0 else 0)
 
 	func can_skill() -> bool:
 		return skill != "" and skill_charges != 0 and skill_cd <= 0 and stun_cd <= 0
@@ -180,7 +238,7 @@ class UnitData:
 
 	## 实际攻击力：基础攻击 × 天赋加成。伤害取整，最低 1。
 	func atk_now() -> int:
-		var v := float(atk + atk_buff) * atk_mult
+		var v := float(atk + atk_buff + (tiger_roar_atk if tiger_roar_turns > 0 else 0)) * atk_mult
 		if atk_pct_turns > 0 and atk_pct > 0:
 			v *= (1.0 + float(atk_pct) / 100.0)
 		return maxi(1, roundi(v))
@@ -196,6 +254,7 @@ var is_over := false
 
 var _queue: Array[UnitData] = []
 var _qi := 0
+var _spawn_seq := 0        # 「化石」召唤出来的单位编号
 
 
 func setup(party: Array = [], encounter: Dictionary = {}) -> void:
@@ -234,9 +293,9 @@ func setup(party: Array = [], encounter: Dictionary = {}) -> void:
 		u.shield = 0
 		u.damage_bonus = int(m.get("dmg_bonus", 0))
 		if u.promo == "shield":
-			u.skill = "guard"
+			u.skill = "fortify"
 		elif u.promo == "axe":
-			u.skill = "cleave"
+			u.skill = "whirlwind"
 		elif u.promo == "crossbow":
 			u.skill = "rapid"
 		elif u.promo == "hunter":
@@ -261,7 +320,7 @@ func setup(party: Array = [], encounter: Dictionary = {}) -> void:
 		var slot_i := 0
 		for spec in encounter["units"]:
 			var sp: Dictionary = spec
-			var count := clampi(int(sp.get("count", 1)), 1, 4)
+			var count := clampi(int(sp.get("count", 1)), 1, 6)
 			for k in count:
 				var cell: Vector2i = slots[slot_i % slots.size()]
 				if sp.has("cell"):
@@ -276,6 +335,49 @@ func setup(party: Array = [], encounter: Dictionary = {}) -> void:
 					String(sp["name"]), 1,
 					[int(sp["hp"]), int(sp["atk"]), int(sp["spd"])], cell)
 				u.kind = String(sp["kind"])
+				u.size = int(sp.get("size", 1))
+				if sp.has("crit"):
+					u.crit = int(sp["crit"])
+				if sp.has("dodge"):
+					u.dodge = int(sp["dodge"])
+				if u.kind == "golem":
+					# 普通石头人：技能「震撼」（周围八格 200% 伤害，冷却 5 回合）
+					u.skill = "quake"
+					u.skill_charges = -1
+					u.skill_cd_max = int(sp.get("cd", 5))
+					u.quake_pct = int(sp.get("quake_pct", 200))
+				if u.kind == "forest_golem":
+					# 森林石头人（2×2）：震撼（周围十二格）+ 化石 + 苔藓
+					u.skill = "quake"
+					u.skill_charges = -1
+					u.skill_cd_max = int(sp.get("quake_cd", 5))
+					u.quake_pct = int(sp.get("quake_pct", 200))
+					u.skill2 = "fossil"
+					u.skill2_cd_max = int(sp.get("fossil_cd", 10))
+					u.skill3 = "moss"
+					u.skill3_cd_max = int(sp.get("moss_cd", 4))
+					u.moss_pct = int(sp.get("moss_pct", 15))
+					var fs: Dictionary = sp.get("fossil", {})
+					u.fossil_spec = fs
+				if u.kind == "white_tiger":
+					# 白虎（3×3）：「飞走」（接下来 4 回合闪避 +15%、移动 +2，冷却 6 回合）、
+					# 「跳劈」（跳到 4 格内血量最低的敌人身边，150% 伤害，冷却 4 回合）
+					# 和「飞爪」（朝一个方向挥爪，贴着那一侧的 3×3 区域，60% 伤害 + 35% 流血，冷却 5 回合）
+					u.skill = "flee"
+					u.skill_charges = -1
+					u.skill_cd_max = int(sp.get("flee_cd", 6))
+					u.flee_max = int(sp.get("flee_turns", 4))
+					u.flee_dodge = int(sp.get("flee_dodge", 15))
+					u.flee_move = int(sp.get("flee_move", 2))
+					u.skill2 = "leap"
+					u.skill2_cd_max = int(sp.get("leap_cd", LEAP_CD))
+					u.skill3 = "claw"
+					u.skill3_cd_max = int(sp.get("claw_cd", CLAW_CD))
+					u.skill4 = "tiger_roar"
+					u.skill4_cd_max = int(sp.get("tiger_roar_cd", TIGER_ROAR_CD))
+					u.tiger_roar_max = int(sp.get("tiger_roar_turns", TIGER_ROAR_TURNS))
+					u.tiger_roar_atk = int(sp.get("tiger_roar_atk", TIGER_ROAR_ATK))
+					u.tiger_roar_crit = int(sp.get("tiger_roar_crit", TIGER_ROAR_CRIT))
 				if u.kind == "wolf_rider":
 					u.crit = CRIT_ELITE
 					u.dodge = RIDER_DODGE
@@ -296,7 +398,7 @@ func setup(party: Array = [], encounter: Dictionary = {}) -> void:
 					u.skill_charges = -1
 					u.skill_cd_max = 3
 					u.skill2 = "howl"
-					u.skill2_cd_max = 4
+					u.skill2_cd_max = HOWL_CD
 				if u.kind == "goblin_axe":
 					u.skill = "heavy_cleave"
 					u.skill_charges = -1
@@ -315,7 +417,7 @@ func setup(party: Array = [], encounter: Dictionary = {}) -> void:
 				u.attack_range = int(sp.get("range", 1))
 				u.move_range = int(sp.get("move", MOVE_RANGE))
 				u.prefer_backline = bool(sp.get("backline", false))
-				if bool(sp.get("boss", false)):
+				if bool(sp.get("boss", false)) and u.kind == "goblin_general":
 					u.skill = "warcry"
 					u.skill_charges = -1
 					u.skill_cd_max = WARCRY_CD
@@ -344,6 +446,18 @@ func setup(party: Array = [], encounter: Dictionary = {}) -> void:
 		be.skill_cd_max = 4
 		be.crit = CRIT_ELITE
 		units.append(be)
+	elif kind == "golem_elite":
+		# 二级精英：一只石头人，移动 3 格，技能「震撼」（周围八格 200% 伤害，冷却 5 回合）
+		var go := UnitData.new(&"golem_elite", e_name, 1, [e_hp, e_atk, e_spd], Vector2i(28, 12))
+		go.kind = "golem"
+		go.move_range = int(encounter.get("move", MOVE_RANGE))
+		go.attack_range = int(encounter.get("range", 1))
+		go.skill = "quake"
+		go.skill_charges = -1
+		go.skill_cd_max = int(encounter.get("cd", 5))
+		go.quake_pct = int(encounter.get("quake_pct", 200))
+		go.crit = CRIT_ELITE
+		units.append(go)
 	elif kind == "boars":
 		# 野猪：一只，技能「愤怒」无限次（用了当回合不能普攻）
 		var bo := UnitData.new(&"boar", e_name, 1, [e_hp, e_atk, e_spd], Vector2i(28, 12))
@@ -412,9 +526,102 @@ func team_units(team: int) -> Array[UnitData]:
 
 func unit_at(cell: Vector2i) -> UnitData:
 	for u in units:
-		if u.alive and u.cell == cell:
+		if u.alive and occupies(u, cell):
 			return u
 	return null
+
+
+## 单位占的所有格子（size = 1 就是它自己；size = 2 是以 cell 为左上角的 2×2）。
+func cells_of(u: UnitData) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if u == null:
+		return out
+	for dy in u.size:
+		for dx in u.size:
+			out.append(u.cell + Vector2i(dx, dy))
+	return out
+
+
+func occupies(u: UnitData, cell: Vector2i) -> bool:
+	if u == null or not u.alive:
+		return false
+	if u.size <= 1:
+		return u.cell == cell
+	return cell.x >= u.cell.x and cell.x < u.cell.x + u.size \
+		and cell.y >= u.cell.y and cell.y < u.cell.y + u.size
+
+
+## 格子 c 到单位占位的最短曼哈顿距离（0 = 就在占位里）。
+func dist_to_unit(c: Vector2i, u: UnitData) -> int:
+	if u == null:
+		return 99999
+	if u.size <= 1:
+		return distance(c, u.cell)
+	var best := 99999
+	for o in cells_of(u):
+		best = mini(best, distance(c, o))
+	return best
+
+
+## 格子 c 到单位占位的最短切比雪夫距离（0 = 就在占位里）。
+func cheb_to_unit(c: Vector2i, u: UnitData) -> int:
+	if u == null:
+		return 99999
+	if u.size <= 1:
+		return chebyshev(c, u.cell)
+	var best := 99999
+	for o in cells_of(u):
+		best = mini(best, chebyshev(c, o))
+	return best
+
+
+## 两个单位占位之间的最短曼哈顿距离。
+func dist_units(a: UnitData, b: UnitData) -> int:
+	if a == null or b == null:
+		return 99999
+	var best := 99999
+	for o in cells_of(a):
+		best = mini(best, dist_to_unit(o, b))
+	return best
+
+
+## 两个单位占位之间的最短切比雪夫距离。
+func cheb_units(a: UnitData, b: UnitData) -> int:
+	if a == null or b == null:
+		return 99999
+	var best := 99999
+	for o in cells_of(a):
+		best = mini(best, cheb_to_unit(o, b))
+	return best
+
+
+## 单位占位里离格子 c 最近的格子。
+func _nearest_cell(u: UnitData, c: Vector2i) -> Vector2i:
+	if u == null:
+		return c
+	if u.size <= 1:
+		return u.cell
+	var best := u.cell
+	var best_d := 99999
+	for o in cells_of(u):
+		var d := distance(o, c)
+		if d < best_d:
+			best_d = d
+			best = o
+	return best
+
+
+## 把单位整块挪到 anchor（左上角）放得下吗：出界 / 障碍 / 别的单位都不行，自己原来的格子不算。
+func _footprint_free(unit: UnitData, anchor: Vector2i) -> bool:
+	for dy in unit.size:
+		for dx in unit.size:
+			var c := anchor + Vector2i(dx, dy)
+			if not in_bounds(c) or obstacles.has(c):
+				return false
+			var other := unit_at(c)
+			if other != null and other != unit:
+				return false
+	return true
 
 
 func in_bounds(cell: Vector2i) -> bool:
@@ -430,7 +637,24 @@ func is_blocked(cell: Vector2i) -> bool:
 
 func reachable_cells(unit: UnitData) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	for off in move_offsets(unit.move_range):
+	if unit.size > 1:
+		# 大单位：整块占位一格一格滑过去（每一步都要整块放得下），钻不过窄缝
+		var seen := {unit.cell: 0}
+		var queue: Array[Vector2i] = [unit.cell]
+		while not queue.is_empty():
+			var c: Vector2i = queue.pop_front()
+			var d: int = seen[c]
+			if d >= unit.move_now():
+				continue
+			for step in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var n: Vector2i = c + step
+				if seen.has(n) or not _footprint_free(unit, n):
+					continue
+				seen[n] = d + 1
+				queue.append(n)
+				out.append(n)
+		return out
+	for off in move_offsets(unit.move_now()):
 		var dest: Vector2i = unit.cell + off
 		if not in_bounds(dest) or is_blocked(dest):
 			continue
@@ -474,7 +698,7 @@ func _place_obstacles(rng: RandomNumberGenerator, count: int, is_rock: bool) -> 
 			continue
 		var near := false
 		for u in units:
-			if chebyshev(c, u.cell) <= 2:
+			if cheb_to_unit(c, u) <= 2:
 				near = true
 				break
 		if near:
@@ -508,7 +732,7 @@ func best_target(unit: UnitData, only_attackable := false) -> UnitData:
 			if best == null or u.max_hp < best.max_hp:
 				best = u
 			continue
-		var d := distance(unit.cell, u.cell)
+		var d := dist_units(unit, u)
 		if best == null or d < best_d or (d == best_d and u.hp < best_hp):
 			best = u
 			best_d = d
@@ -521,16 +745,16 @@ func can_attack(attacker: UnitData, target: UnitData) -> bool:
 		return false
 	if not attacker.alive or not target.alive or attacker.team == target.team:
 		return false
-	var dx := absi(target.cell.x - attacker.cell.x)
-	var dy := absi(target.cell.y - attacker.cell.y)
-	if dx == 0 and dy == 0:
+	# 距离按「占位之间」算：大单位（2×2）贴着的 1 格单位同样算相邻
+	var d := dist_units(attacker, target)
+	if d == 0:
 		return false
 	if attacker.attack_range <= 1:
 		if ATTACK_DIAGONAL:
-			return maxi(dx, dy) <= 1
-		return dx + dy == 1
+			return cheb_units(attacker, target) <= 1
+		return d == 1
 	# 远程：曼哈顿距离内即可（射程 N = 一个菱形范围）
-	return dx + dy <= attacker.attack_range
+	return d <= attacker.attack_range
 
 
 func attackable(unit: UnitData) -> Array[UnitData]:
@@ -556,15 +780,14 @@ func attack_cells(unit: UnitData) -> Array[Vector2i]:
 	for y in GRID_Y:
 		for x in GRID_X:
 			var c := Vector2i(x, y)
-			if c == unit.cell:
+			if occupies(unit, c):
 				continue
-			var dx := absi(c.x - unit.cell.x)
-			var dy := absi(c.y - unit.cell.y)
 			var in_range := false
 			if unit.attack_range <= 1:
-				in_range = (maxi(dx, dy) <= 1) if ATTACK_DIAGONAL else (dx + dy == 1)
+				in_range = (cheb_to_unit(c, unit) <= 1) if ATTACK_DIAGONAL \
+					else (dist_to_unit(c, unit) == 1)
 			else:
-				in_range = dx + dy <= unit.attack_range
+				in_range = dist_to_unit(c, unit) <= unit.attack_range
 			if not in_range:
 				continue
 			var occupant := unit_at(c)
@@ -587,7 +810,12 @@ func coord_name(cell: Vector2i) -> String:
 # ---- 行动 ----
 
 func perform_move(unit: UnitData, to: Vector2i) -> void:
-	if unit == null or not unit.alive or is_blocked(to):
+	if unit == null or not unit.alive:
+		return
+	if unit.size > 1:
+		if not _footprint_free(unit, to):
+			return
+	elif is_blocked(to):
 		return
 	var from := unit.cell
 	unit.cell = to
@@ -599,6 +827,8 @@ func perform_move(unit: UnitData, to: Vector2i) -> void:
 func has_unit_between(a: UnitData, b: UnitData) -> bool:
 	if a == null or b == null:
 		return false
+	if a.size > 1 or b.size > 1:
+		return false   # 大单位没有「一条直线」可言，远射加成不触发
 	if a.cell.x != b.cell.x and a.cell.y != b.cell.y:
 		return false
 	var step := Vector2i(signi(b.cell.x - a.cell.x), signi(b.cell.y - a.cell.y))
@@ -672,13 +902,13 @@ func cast_axe_throw(unit: UnitData) -> bool:
 	for u in units:
 		if u == null or not u.alive or u.team == unit.team:
 			continue
-		if distance(unit.cell, u.cell) > 4:
+		if dist_units(unit, u) > 4:
 			continue
 		pool.append(u)
 	if pool.is_empty():
 		return false
 	pool.sort_custom(func(a: UnitData, b: UnitData) -> bool:
-		return distance(unit.cell, a.cell) < distance(unit.cell, b.cell))
+		return dist_units(unit, a) < dist_units(unit, b))
 	var picked: Array = []
 	for i in mini(2, pool.size()):
 		picked.append(pool[i])
@@ -736,7 +966,7 @@ func cast_berserk(unit: UnitData) -> bool:
 	return true
 
 
-## 哥布林狼骑兵的「嚎叫」：3 格内的狼攻击 +2，持续 3 回合（冷却 4 回合）。
+## 哥布林狼骑兵的「嚎叫」：5 格内的狼攻击 +3，持续 5 回合（冷却 4 回合）。
 func cast_howl(unit: UnitData) -> bool:
 	if is_over or unit == null or not unit.alive:
 		return false
@@ -750,12 +980,243 @@ func cast_howl(unit: UnitData) -> bool:
 			continue
 		if u.kind != "wolf":
 			continue
-		if chebyshev(u.cell, unit.cell) > 3:
+		if chebyshev(u.cell, unit.cell) > HOWL_RANGE:
 			continue
-		u.atk_buff = 2
-		u.atk_buff_turns = 3
+		u.atk_buff = HOWL_ATK
+		u.atk_buff_turns = HOWL_TURNS
 		buffed.append(u)
 	howl_cast.emit(unit, buffed)
+	return true
+
+
+## 石头人的「震撼」：对周围一圈（1 格单位是八格，2×2 单位是十二格）的敌人各造成 200% 伤害，冷却 5 回合。
+func cast_quake(unit: UnitData) -> bool:
+	if is_over or unit == null or not unit.alive:
+		return false
+	if unit.skill != "quake" or unit.rage_locked or unit.skill_cd > 0:
+		return false
+	var targets: Array[UnitData] = []
+	for u in units:
+		if u.alive and u.team != unit.team and cheb_units(u, unit) == 1:
+			targets.append(u)
+	if targets.is_empty():
+		return false
+	unit.skill_cd = unit.skill_cd_max
+	unit.rage_locked = true
+	var dmg := maxi(1, roundi(float(unit.atk_now()) * float(unit.quake_pct) / 100.0))
+	var hits: Array = []
+	for u in targets:
+		var real := _hit(u, incoming(dmg, u))
+		hits.append({"unit": u, "damage": real})
+		if u.hp <= 0:
+			u.alive = false
+			died.emit(u)
+	quake_cast.emit(unit, hits)
+	_note_skill_damage(unit)
+	_check_finished()
+	return true
+
+
+## 森林石头人「化石」：把离自己最近的一块石头变成一只石头人，冷却 10 回合。
+func cast_fossil(unit: UnitData) -> bool:
+	if is_over or unit == null or not unit.alive:
+		return false
+	if unit.skill2 != "fossil" or unit.rage_locked or unit.skill2_cd > 0:
+		return false
+	var rock := _nearest_rock(unit)
+	if rock.x < 0:
+		return false
+	var spec: Dictionary = unit.fossil_spec
+	unit.skill2_cd = unit.skill2_cd_max
+	unit.rage_locked = true
+	obstacles.erase(rock)
+	rocks.erase(rock)
+	var g := UnitData.new(StringName("fossil_%d" % _spawn_seq),
+		String(spec.get("name", "石头人")), unit.team,
+		[int(spec.get("hp", 130)), int(spec.get("atk", 10)), int(spec.get("spd", 8))], rock)
+	_spawn_seq += 1
+	g.kind = String(spec.get("kind", "golem"))
+	g.move_range = int(spec.get("move", 3))
+	g.attack_range = int(spec.get("range", 1))
+	g.skill = "quake"
+	g.skill_charges = -1
+	g.skill_cd_max = int(spec.get("cd", 5))
+	g.quake_pct = int(spec.get("quake_pct", 200))
+	g.crit = int(spec.get("crit", 0))
+	units.append(g)
+	obstacles_changed.emit()
+	fossil_cast.emit(unit, g, rock)
+	return true
+
+
+## 离单位最近、且没被占住的石头（场上没有石头时返回 (-1, -1)）。
+func _nearest_rock(unit: UnitData) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_d := 99999
+	for c in rocks:
+		if unit_at(c) != null:
+			continue
+		var d := dist_to_unit(c, unit)
+		if d < best_d:
+			best_d = d
+			best = c
+	return best
+
+
+## 森林石头人「苔藓」：周围一圈（2×2 时是十二格）里受伤的石头人各回复 15% 生命上限，冷却 4 回合。
+func cast_moss(unit: UnitData) -> bool:
+	if is_over or unit == null or not unit.alive:
+		return false
+	if unit.skill3 != "moss" or unit.rage_locked or unit.skill3_cd > 0:
+		return false
+	var targets: Array[UnitData] = []
+	for u in units:
+		if u == unit or not u.alive or u.team != unit.team:
+			continue
+		if u.kind != "golem":
+			continue
+		if cheb_units(u, unit) > 1:
+			continue
+		if u.hp >= u.max_hp:
+			continue
+		targets.append(u)
+	if targets.is_empty():
+		return false
+	unit.skill3_cd = unit.skill3_cd_max
+	unit.rage_locked = true
+	var heals: Array = []
+	for u in targets:
+		var heal := maxi(1, roundi(float(u.max_hp) * float(unit.moss_pct) / 100.0))
+		u.hp = mini(u.max_hp, u.hp + heal)
+		heals.append(heal)
+	moss_cast.emit(unit, targets, heals)
+	return true
+
+
+## 白虎「飞走」：接下来 4 回合闪避 +15%、移动 +2，冷却 6 回合；用了这回合不再普攻。
+func cast_flee(unit: UnitData) -> bool:
+	if is_over or unit == null or not unit.alive:
+		return false
+	if unit.skill != "flee" or unit.rage_locked or unit.skill_cd > 0:
+		return false
+	unit.skill_cd = unit.skill_cd_max
+	unit.rage_locked = true
+	unit.flee_turns = unit.flee_max
+	flee_cast.emit(unit)
+	return true
+
+
+## 白虎「虎啸」：接下来 4 回合攻击 +4、暴击率 +15%，冷却 6 回合；用了这回合不再普攻。
+func cast_tiger_roar(unit: UnitData) -> bool:
+	if is_over or unit == null or not unit.alive:
+		return false
+	if unit.skill4 != "tiger_roar" or unit.rage_locked or unit.skill4_cd > 0:
+		return false
+	unit.skill4_cd = unit.skill4_cd_max
+	unit.rage_locked = true
+	unit.tiger_roar_turns = unit.tiger_roar_max
+	tiger_roar_cast.emit(unit)
+	return true
+
+
+## 「震撼」/「苔藓」的范围：贴着占位外圈的一整圈（1 格单位 8 格、2×2 是 12 格、3×3 是 16 格），不含自己的占位。
+func ring_cells(unit: UnitData) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if unit == null:
+		return out
+	var own := cells_of(unit)
+	for dy in range(-1, unit.size + 1):
+		for dx in range(-1, unit.size + 1):
+			var c := unit.cell + Vector2i(dx, dy)
+			if own.has(c) or not in_bounds(c):
+				continue
+			out.append(c)
+	return out
+
+
+## 「嚎叫」/「战吼」的范围：以自身为中心、切比雪夫距离 ≤ r 的所有格子（不含自己的占位）。
+func radius_cells(unit: UnitData, r: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if unit == null:
+		return out
+	var own := cells_of(unit)
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var c := unit.cell + Vector2i(dx, dy)
+			if own.has(c) or not in_bounds(c):
+				continue
+			out.append(c)
+	return out
+
+
+## 白虎「飞爪」打到的格子：贴着占位 dir 那一侧、与占位对齐的一整块（3×3 白虎就是 3×3）。
+func claw_cells(unit: UnitData, dir: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if unit == null or dir == Vector2i.ZERO or (dir.x != 0 and dir.y != 0):
+		return out
+	var n := unit.size
+	for i in n:                      # 沿这一侧的边走
+		for j in range(1, n + 1):    # 往外数 1..n 格
+			var c := Vector2i.ZERO
+			if dir.x != 0:
+				c = Vector2i(unit.cell.x + (n - 1 + j if dir.x > 0 else -j), unit.cell.y + i)
+			else:
+				c = Vector2i(unit.cell.x + i, unit.cell.y + (n - 1 + j if dir.y > 0 else -j))
+			if in_bounds(c):
+				out.append(c)
+	return out
+
+
+## 「飞爪」该朝哪个方向放：四个方向里那块 3×3 敌人最多的；一个都没有就返回 ZERO。
+func claw_best_dir(unit: UnitData) -> Vector2i:
+	if unit == null or not unit.alive:
+		return Vector2i.ZERO
+	var best := Vector2i.ZERO
+	var best_n := 0
+	for dir in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var seen: Array[UnitData] = []
+		for c in claw_cells(unit, dir):
+			var u := unit_at(c)
+			if u != null and u.team != unit.team and not seen.has(u):
+				seen.append(u)
+		if seen.size() > best_n:
+			best_n = seen.size()
+			best = dir
+	return best
+
+
+## 白虎「飞爪」：朝 dir 方向挥爪，贴着占位那一侧的 3×3 区域里每个敌人各吃 60% 伤害，
+## 各有 35% 几率流血 3 回合；冷却 5 回合，用了这回合不再普攻。
+func cast_claw(unit: UnitData, dir: Vector2i) -> bool:
+	if is_over or unit == null or not unit.alive:
+		return false
+	if unit.skill3 != "claw" or unit.rage_locked or unit.skill3_cd > 0:
+		return false
+	var targets: Array[UnitData] = []
+	for c in claw_cells(unit, dir):
+		var u := unit_at(c)
+		if u != null and u.team != unit.team and not targets.has(u):
+			targets.append(u)
+	if targets.is_empty():
+		return false
+	unit.skill3_cd = unit.skill3_cd_max
+	unit.rage_locked = true
+	var dmg := maxi(1, roundi(float(unit.atk_now()) * float(CLAW_PCT) / 100.0))
+	var hits: Array = []
+	for u in targets:
+		var real := _hit(u, incoming(dmg, u))
+		var bleeding := false
+		if u.hp > 0 and randf() * 100.0 < float(CLAW_BLEED):
+			u.bleed_turns = CLAW_BLEED_TURNS
+			u.bleed_pct = CLAW_BLEED_PCT
+			bleeding = true
+		hits.append({"unit": u, "damage": real, "bleeding": bleeding})
+		if u.hp <= 0:
+			u.alive = false
+			died.emit(u)
+	claw_cast.emit(unit, dir, hits)
+	_note_skill_damage(unit)
+	_check_finished()
 	return true
 
 
@@ -789,6 +1250,7 @@ func _note_skill_damage(unit: UnitData) -> void:
 		return
 	unit.atk_mult += float(unit.skill_atk_growth) / 100.0
 	skill_atk_gained.emit(unit, unit.atk_now())
+	treasure_fx.emit("gold_axe")
 
 
 ## 流血：行动结束时扣 3% 最大生命，并减少 1 回合。
@@ -805,7 +1267,7 @@ func tick_bleed(unit: UnitData) -> void:
 		_check_finished()
 
 
-## 哥布林将军「战吼」：3 格内所有哥布林攻击 +20%，持续 3 回合，冷却 4 回合。
+## 哥布林将军「战吼」：4 格内所有哥布林攻击 +25%，持续 3 回合，冷却 4 回合。
 func cast_warcry(unit: UnitData) -> bool:
 	if is_over or unit == null or not unit.alive:
 		return false
@@ -828,8 +1290,33 @@ func cast_warcry(unit: UnitData) -> bool:
 	return true
 
 
+## 以 anchor 为左上角、边长 size 的占位，到单位 other 占位的最短曼哈顿距离。
+func _footprint_dist(anchor: Vector2i, size: int, other: UnitData) -> int:
+	var best := 99999
+	for dy in size:
+		for dx in size:
+			best = mini(best, dist_to_unit(anchor + Vector2i(dx, dy), other))
+	return best
+
+
 ## 跳劈的落点：目标身边一个空位（没有就返回 (-1,-1)）。
+## 大单位要整块放得下、并且整块贴住目标；有几个落点时挑离自己最近的。
 func _leap_landing(unit: UnitData, target: UnitData) -> Vector2i:
+	if unit.size > 1:
+		var best := Vector2i(-1, -1)
+		var best_d := 99999
+		for dy in range(-unit.size, unit.size + 1):
+			for dx in range(-unit.size, unit.size + 1):
+				var c := target.cell + Vector2i(dx, dy)
+				if not _footprint_free(unit, c):
+					continue
+				if _footprint_dist(c, unit.size, target) != 1:
+					continue
+				var d := distance(c, unit.cell)
+				if d < best_d:
+					best_d = d
+					best = c
+		return best
 	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1),
 			Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]:
 		var c: Vector2i = target.cell + d
@@ -849,7 +1336,7 @@ func leap_target(unit: UnitData) -> UnitData:
 	for u in units:
 		if not u.alive or u.team == unit.team:
 			continue
-		if distance(unit.cell, u.cell) > LEAP_RANGE:
+		if dist_units(unit, u) > LEAP_RANGE:
 			continue
 		if _leap_landing(unit, u).x < 0:
 			continue
@@ -858,7 +1345,7 @@ func leap_target(unit: UnitData) -> UnitData:
 	return best
 
 
-## 哥布林将军「跳劈」：跳到 4 格内血量最低的敌人身边，造成 150% 伤害，冷却 4 回合。
+## 「跳劈」：跳到 4 格内血量最低的敌人身边，造成 150% 伤害，冷却 4 回合（哥布林将军、白虎、森林石头人）。
 func cast_leap(unit: UnitData, target: UnitData) -> bool:
 	if is_over or unit == null or target == null:
 		return false
@@ -866,7 +1353,7 @@ func cast_leap(unit: UnitData, target: UnitData) -> bool:
 		return false
 	if unit.skill2 != "leap" or unit.skill2_cd > 0:
 		return false
-	if distance(unit.cell, target.cell) > LEAP_RANGE:
+	if dist_units(unit, target) > LEAP_RANGE:
 		return false
 	var from_cell := unit.cell
 	var landing := _leap_landing(unit, target)
@@ -890,14 +1377,18 @@ func _ice_slows() -> void:
 	for u in units:
 		if not u.alive or u.round_end_slow <= 0 or is_over:
 			continue
+		var hit := false
 		for e in units:
 			if not e.alive or e.team == u.team:
 				continue
-			if distance(e.cell, u.cell) > ICE_SLOW_RANGE:
+			if dist_units(u, e) > ICE_SLOW_RANGE:
 				continue
 			e.slow_turns = ICE_SLOW_TURNS
 			e.slow_pct = ICE_SLOW_PCT
 			slowed.emit(u, e, ICE_SLOW_TURNS)
+			hit = true
+		if hit:
+			treasure_fx.emit("ice_gem")
 
 
 ## 地狱烈火：每回合结束，灼烧周围 8 格（含斜角）的敌人，伤害 = 攻击 × N%。
@@ -906,19 +1397,23 @@ func _hellfire_burns() -> void:
 		if not u.alive or u.round_end_burn <= 0 or is_over:
 			continue
 		var dmg := maxi(1, roundi(float(u.atk_now()) * float(u.round_end_burn) / 100.0))
+		var hit := false
 		for e in units:
 			if not e.alive or e.team == u.team:
 				continue
-			if chebyshev(e.cell, u.cell) > 1:
+			if cheb_units(u, e) > 1:
 				continue
 			var real := incoming(dmg, e)
 			e.hp = maxi(0, e.hp - real)
 			burned.emit(u, e, real)
+			hit = true
 			if e.hp <= 0:
 				e.alive = false
 				died.emit(e)
 			if is_over:
 				break
+		if hit:
+			treasure_fx.emit("hellfire")
 		_check_finished()
 
 
@@ -938,6 +1433,7 @@ func _gold_tooth_strikes() -> void:
 		if best == null:
 			continue
 		round_strike.emit(u, best)
+		treasure_fx.emit("gold_tooth")
 		perform_attack(u, best)
 		_check_finished()
 
@@ -953,7 +1449,7 @@ func _with_skill_bonus(unit: UnitData, dmg: int) -> int:
 func _with_range_bonus(unit: UnitData, target: UnitData, dmg: int) -> int:
 	if unit == null or target == null or unit.range_dmg_per_tile <= 0:
 		return dmg
-	var dist := distance(unit.cell, target.cell)
+	var dist := dist_units(unit, target)
 	return maxi(1, roundi(float(dmg) * (1.0 + float(unit.range_dmg_per_tile) * float(dist) / 100.0)))
 
 
@@ -961,7 +1457,7 @@ func _with_range_bonus(unit: UnitData, target: UnitData, dmg: int) -> int:
 func range_bonus_pct(unit: UnitData, target: UnitData) -> int:
 	if unit == null or target == null or unit.range_dmg_per_tile <= 0:
 		return 0
-	return unit.range_dmg_per_tile * distance(unit.cell, target.cell)
+	return unit.range_dmg_per_tile * dist_units(unit, target)
 
 
 ## 河豚：场上只剩一个敌人时，这个单位的伤害有加成。
@@ -986,26 +1482,30 @@ func _with_last_one(unit: UnitData, dmg: int) -> int:
 
 ## 闪避的落点：远离攻击者一格。不可用（出界 / 有单位 / 障碍）时返回 (-1, -1)。
 func _escape_cell(attacker: UnitData, defender: UnitData) -> Vector2i:
-	var away := defender.cell - attacker.cell
+	var from := _nearest_cell(attacker, defender.cell)
+	var away := _nearest_cell(defender, from) - from   # 大单位按离攻击者最近的那格算方向
 	var step := Vector2i(signi(away.x), signi(away.y))
 	if step == Vector2i.ZERO:
 		return Vector2i(-1, -1)
 	var dest := defender.cell + step
-	if not in_bounds(dest) or is_blocked(dest):
+	if not _footprint_free(defender, dest):
 		return Vector2i(-1, -1)
 	return dest
 
 
 ## 把目标沿「远离 origin」的方向推一格；被挡住 / 出界 / 有单位时推不动。
 func push_away(target: UnitData, origin: Vector2i) -> bool:
-	var d := target.cell - origin
+	var d := _nearest_cell(target, origin) - origin   # 大单位按离推力来源最近的那格算方向
 	var step := Vector2i(signi(d.x), signi(d.y))
 	if step == Vector2i.ZERO:
 		return false
 	var dest := target.cell + step
 	if not in_bounds(dest):
 		return false
-	if is_blocked(dest):
+	if target.size > 1:
+		if not _footprint_free(target, dest):
+			return false
+	elif is_blocked(dest):
 		return false
 	var from := target.cell
 	target.cell = dest
@@ -1051,9 +1551,9 @@ func perform_attack(attacker: UnitData, defender: UnitData) -> void:
 		return
 	# 闪避：只有普通攻击会被闪开（技能必中）。
 	# 必须真的能往后退一格才算闪避——退路被占住/顶到边界时闪不了，照常挨打。
-	if not dodge_disabled and defender.dodge > 0:
+	if not dodge_disabled and defender.dodge_now() > 0:
 		var escape := _escape_cell(attacker, defender)
-		if escape.x >= 0 and randf() * 100.0 < float(defender.dodge):
+		if escape.x >= 0 and randf() * 100.0 < float(defender.dodge_now()):
 			var from_cell := defender.cell
 			defender.cell = escape
 			dodged.emit(attacker, defender, from_cell, escape)
@@ -1080,7 +1580,7 @@ func perform_attack(attacker: UnitData, defender: UnitData) -> void:
 	dmg = _with_last_one(attacker, dmg)
 	var crit := forced_crit
 	if not crit and not crit_disabled:
-		crit = randf() * 100.0 < float(attacker.crit)
+		crit = randf() * 100.0 < float(attacker.crit_now())
 	if crit:
 		dmg = roundi(float(dmg) * attacker.crit_mult)
 	var real := _hit(defender, incoming(dmg, defender))
@@ -1102,7 +1602,7 @@ func perform_attack(attacker: UnitData, defender: UnitData) -> void:
 			for u in units:
 				if u == defender or not u.alive or u.team == attacker.team:
 					continue
-				if chebyshev(u.cell, defender.cell) > 1:
+				if cheb_units(defender, u) > 1:
 					continue
 				var real_splash := incoming(splash, u)
 				u.hp = maxi(0, u.hp - real_splash)
@@ -1133,51 +1633,45 @@ func _hit(u: UnitData, dmg: int) -> int:
 	return real
 
 
-## 盾兵「格挡」：100% 伤害 + 12 点护盾，耗气 5。
-func use_guard(unit: UnitData, target: UnitData) -> bool:
-	if is_over or unit == null or target == null or not unit.alive or not target.alive:
+## 盾兵「叠甲」：获得「攻击 × 70%」的护甲（可叠加），耗气 5；不造成伤害，身边有没有敌人都能放。
+func use_fortify(unit: UnitData) -> bool:
+	if is_over or unit == null or not unit.alive:
 		return false
-	if unit.skill != "guard" or unit.mana < unit.skill_cost:
-		return false
-	if not can_attack(unit, target):
+	if unit.skill != "fortify" or unit.mana < unit.skill_cost:
 		return false
 	unit.mana -= unit.skill_cost
-	var real := _hit(target, incoming(_with_skill_bonus(unit,
-		unit.atk_now() + unit.damage_bonus), target))
-	unit.shield += 12
-	guard_cast.emit(unit, target, real, 12)
-	_note_skill_damage(unit)
-	if target.hp <= 0:
-		target.alive = false
-		died.emit(target)
-	_check_finished()
+	var gain := maxi(1, roundi(float(unit.atk_now()) * float(FORTIFY_PCT) / 100.0))
+	unit.shield += gain
+	fortify_cast.emit(unit, gain)
 	return true
 
 
-## 斧兵「力劈」：对面前 3 格的所有敌人造成 120% 伤害，耗气 5。
-func use_cleave(unit: UnitData, dir: Vector2i) -> bool:
+## 斧兵「旋风斩」：对周围八格（含斜角）的所有敌人各造成 150% 伤害，耗气 5；身边没有敌人时不发动、不耗气。
+func use_whirlwind(unit: UnitData) -> bool:
 	if is_over or unit == null or not unit.alive:
 		return false
-	if unit.skill != "cleave" or unit.mana < unit.skill_cost:
+	if unit.skill != "whirlwind" or unit.mana < unit.skill_cost:
 		return false
-	if dir == Vector2i.ZERO:
+	var targets: Array[UnitData] = []
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var u := unit_at(unit.cell + Vector2i(dx, dy))
+			if u != null and u.team != unit.team and not targets.has(u):
+				targets.append(u)
+	if targets.is_empty():
 		return false
-	var dmg := roundi(float(unit.atk_now()) * 1.2) + unit.damage_bonus
+	var dmg := roundi(float(unit.atk_now()) * 1.5) + unit.damage_bonus
 	var hits: Array = []
-	for i in range(1, 4):
-		var c: Vector2i = unit.cell + dir * i
-		if not in_bounds(c):
-			break
-		var u := unit_at(c)
-		if u == null:
-			continue
+	for u in targets:
 		var real := _hit(u, incoming(_with_skill_bonus(unit, dmg), u))
 		hits.append({"unit": u, "damage": real})
 		if u.hp <= 0:
 			u.alive = false
 			died.emit(u)
 	unit.mana -= unit.skill_cost
-	cleave_cast.emit(unit, dir, hits)
+	whirlwind_cast.emit(unit, hits)
 	_note_skill_damage(unit)
 	_check_finished()
 	return true
@@ -1198,7 +1692,7 @@ func use_rapid(unit: UnitData) -> Array:
 		return hits
 	var from := unit.cell
 	targets.sort_custom(func(a: UnitData, b: UnitData) -> bool:
-		return distance(from, a.cell) < distance(from, b.cell))
+		return dist_to_unit(from, a) < dist_to_unit(from, b))
 	unit.mana -= unit.skill_cost
 	for i in mini(2, targets.size()):
 		var t: UnitData = targets[i]
@@ -1265,6 +1759,7 @@ func end_turn() -> void:
 		var gain := maxi(1, roundi(float(current.atk_now()) * float(current.turn_end_shield) / 100.0))
 		current.shield += gain
 		shield_gained.emit(current, gain)
+		treasure_fx.emit("gold_crown")
 	current.rage_locked = false
 	# 流血：行动结束时扣血
 	tick_bleed(current)
@@ -1318,6 +1813,14 @@ func _apply_round_talents() -> void:
 			u.skill_cd -= 1
 		if u.skill2_cd > 0:
 			u.skill2_cd -= 1
+		if u.skill3_cd > 0:
+			u.skill3_cd -= 1
+		if u.skill4_cd > 0:
+			u.skill4_cd -= 1
+		if u.tiger_roar_turns > 0:
+			u.tiger_roar_turns -= 1
+		if u.flee_turns > 0:
+			u.flee_turns -= 1
 		if u.berserk_turns > 0:
 			u.berserk_turns -= 1
 		if u.atk_buff_turns > 0:

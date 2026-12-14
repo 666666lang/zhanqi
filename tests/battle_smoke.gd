@@ -473,20 +473,27 @@ func _initialize() -> void:
 	var xrs = load("res://scripts/run_state.gd").new()
 	root.add_child(xrs)
 	xrs.reset(true)
-	_check(int(xrs.MAX_LEVEL) == 5, "满级 5 级")
+	_check(int(xrs.MAX_LEVEL) == 10, "满级 10 级")
 	_check(xrs.xp_needed(1) == 10 and xrs.xp_needed(2) == 30
-		and xrs.xp_needed(3) == 60 and xrs.xp_needed(4) == 100,
-		"升级所需累计经验 10 / 30 / 60 / 100")
+		and xrs.xp_needed(3) == 60 and xrs.xp_needed(4) == 100
+		and xrs.xp_needed(5) == 150 and xrs.xp_needed(6) == 210
+		and xrs.xp_needed(7) == 280 and xrs.xp_needed(8) == 360
+		and xrs.xp_needed(9) == 450,
+		"升级所需累计经验 10 / 30 / 60 / 100 / 150 / 210 / 280 / 360 / 450")
 	_check(xrs.scale_stat(70, 1) == 70 and xrs.scale_stat(70, 2) == 77
-		and xrs.scale_stat(70, 5) == 98 and xrs.scale_stat(10, 5) == 14,
-		"每级 +10%%：70 血 → 77 / 98，10 攻 → 14")
+		and xrs.scale_stat(70, 5) == 102 and xrs.scale_stat(10, 5) == 15
+		and xrs.scale_stat(70, 10) == 165 and xrs.scale_stat(10, 10) == 24,
+		"每级复利 ×1.1：70 血 → 77 / 102 / 165，10 攻 → 11 / 15 / 24")
 	var xp_ok := true
 	for n in xrs.nodes:
 		var is_battle := String(n["type"]) == "battle" and not bool(n["boss"])
 		var want := 0
 		if bool(n.get("elite", false)):
-			want = int(xrs.RIDER_XP) if String(n.get("kind", "")) == "wolf_rider" \
-				else int(xrs.BEAR_XP)
+			var ek := String(n.get("kind", ""))
+			want = int(xrs.GOLEM_XP) if ek == "golem_elite" \
+				else (int(xrs.RIDER_XP) if ek == "wolf_rider" else int(xrs.BEAR_XP))
+		elif bool(n.get("boss", false)):
+			want = int(xrs.BOSS_XP)
 		elif is_battle:
 			var xi := int(n["index"])
 			if xi < int(xrs.TIER1_STATIONS):
@@ -499,7 +506,7 @@ func _initialize() -> void:
 			xp_ok = false
 			print("  xp mismatch at station %d: %d != %d" % [int(n["index"]) + 1,
 				int(n["xp"]), want])
-	_check(xp_ok, "经验：一级 12 / 二级 24 / 三级 %d" % xrs.TIER3_XP)
+	_check(xp_ok, "经验：一级 12 / 二级 24 / 三级 %d / BOSS %d" % [xrs.TIER3_XP, xrs.BOSS_XP])
 	# 一级战斗 +4，两人平分各 2
 	xrs.party = [
 		{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1},
@@ -519,11 +526,35 @@ func _initialize() -> void:
 		and int(xrs.party_units()[0]["atk"]) == 11, "升到 Lv.2：77 血 / 11 攻")
 	_check(int(xrs.party[0]["hp"]) == 67,
 		"升级补上生命上限差值（60 → 67，实际 %d）" % int(xrs.party[0]["hp"]))
-	# 满级封顶
-	xrs.party[0]["level"] = 5
+	# 满级封顶：满级的人不参与平摊，另一个人拿满这一场的经验
+	xrs.party[0]["level"] = int(xrs.MAX_LEVEL)
 	xrs.party[0]["xp"] = 999.0
+	xrs.party[1]["level"] = 1
+	xrs.party[1]["xp"] = 0.0
+	xrs.progress = 0
 	xrs.finish_battle(true, [{"index": 0, "hp": 50}, {"index": 1, "hp": 30}])
-	_check(int(xrs.party[0]["level"]) == 5, "满级后不再升级")
+	_check(int(xrs.party[0]["level"]) == int(xrs.MAX_LEVEL) and float(xrs.party[0]["xp"]) == 999.0,
+		"满级后不再升级、也不再拿经验")
+	_check(absf(float(xrs.party[1]["xp"]) - float(xrs.nodes[0]["xp"])) < 0.01,
+		"满级的人不参与平摊：另一个人拿满这一场（%.1f）" % float(xrs.party[1]["xp"]))
+	# 阵亡的人照常参与平摊
+	xrs.party[0]["level"] = 1
+	xrs.party[0]["xp"] = 0.0
+	xrs.party[1]["level"] = 1
+	xrs.party[1]["xp"] = 0.0
+	xrs.progress = 0
+	xrs.finish_battle(true, [{"index": 0, "hp": 60, "alive": true},
+		{"index": 1, "hp": 0, "alive": false}])
+	_check(absf(float(xrs.party[0]["xp"]) - 6.0) < 0.01
+		and absf(float(xrs.party[1]["xp"]) - 6.0) < 0.01 and int(xrs.party[1]["hp"]) == 1,
+		"阵亡的人照常参与平摊（各 %.1f / %.1f）" % [
+			float(xrs.party[0]["xp"]), float(xrs.party[1]["xp"])])
+	# 9 级吃够经验到 10 级，之后封顶
+	xrs.party[0]["level"] = 9
+	xrs.party[0]["xp"] = float(xrs.xp_needed(9)) - 1.0
+	xrs.progress = 0
+	xrs.finish_battle(true, [{"index": 0, "hp": 60}, {"index": 1, "hp": 30}])
+	_check(int(xrs.party[0]["level"]) == 10, "9 级升到 10 级后封顶（实际 %d 级）" % int(xrs.party[0]["level"]))
 	xrs.queue_free()
 
 	# ---- 三级普通战斗：狂战士 + 2 新兵，只在第 11～14 站 ----
@@ -751,7 +782,395 @@ func _initialize() -> void:
 		"没有经验就不预测升级")
 	lvr.queue_free()
 
-	# ---- 二级精英：狼骑兵 + 3 条狼 ----
+	# ---- 二级精英：石头人 ----
+	var ge_count := 0
+	var ge_zero := 0
+	var ge_one := 0
+	var ge_ok := true
+	var ge_stations := {}
+	for k in 150:
+		rs.reset(true)
+		var found := 0
+		for n in rs.nodes:
+			if bool(n.get("elite", false)) and String(n.get("kind", "")) == "golem_elite":
+				found += 1
+				ge_count += 1
+				var gi := int(n["index"])
+				ge_stations[gi] = int(ge_stations.get(gi, 0)) + 1
+				if gi < 5 or gi > 8:
+					ge_ok = false
+				if int(n["hp"]) != int(rs.GOLEM_HP) or int(n["atk"]) != int(rs.GOLEM_ATK) \
+						or int(n["spd"]) != int(rs.GOLEM_SPD) or int(n["xp"]) != int(rs.GOLEM_XP):
+					ge_ok = false
+		if found > 1:
+			ge_ok = false
+		if found == 0:
+			ge_zero += 1
+		else:
+			ge_one += 1
+	_check(ge_ok, "二级精英只落在第 6～9 站、每局最多 1 个（共 %d 个 / 150 局）" % ge_count)
+	_check(ge_zero > 0 and ge_one > 0,
+		"二级精英可以没有，也可以有 1 个（%d / %d）" % [ge_zero, ge_one])
+	_check(ge_stations.size() == 4, "第 6～9 站都可能刷石头人（%s）" % str(ge_stations))
+
+	var ge_node: Dictionary = {"index": 5}
+	var ge_rs = load("res://scripts/run_state.gd").new()
+	root.add_child(ge_rs)
+	ge_rs._make_golem_elite(ge_node)
+	var ge_b := Battle.new()
+	root.add_child(ge_b)
+	ge_b.setup([
+		{"job": "swordsman", "name": "甲", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+		{"job": "swordsman", "name": "乙", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+		{"job": "swordsman", "name": "丙", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+	], ge_node)
+	_check(ge_b.units.size() == 4, "石头人战是 3 剑士 + 1 石头人（实际 %d）" % ge_b.units.size())
+	var ge_golem: Battle.UnitData = ge_b.units[3]
+	_check(ge_golem.kind == "golem" and ge_golem.max_hp == 120 and ge_golem.atk == 9
+		and ge_golem.spd == 8,
+		"石头人 120 血 / 攻 9 / 速 8（实际 %d / %d / %d）" % [
+			ge_golem.max_hp, ge_golem.atk, ge_golem.spd])
+	_check(ge_golem.move_range == 3 and ge_golem.attack_range == 1 and ge_golem.skill == "quake"
+		and ge_golem.skill_cd_max == 5 and ge_golem.quake_pct == 200,
+		"石头人移动 3 / 射程 1 / 技能「震撼」200%% CD5（实际 %d / %d / %s / %d / %d%%）" % [
+			ge_golem.move_range, ge_golem.attack_range, ge_golem.skill,
+			ge_golem.skill_cd_max, ge_golem.quake_pct])
+	# 「震撼」：周围八格（含斜角）各 200% 伤害，两格外的吃不到；用完进 5 回合冷却
+	var ge_a: Battle.UnitData = ge_b.units[0]
+	var ge_bb: Battle.UnitData = ge_b.units[1]
+	var ge_c: Battle.UnitData = ge_b.units[2]
+	ge_a.cell = ge_golem.cell + Vector2i(-1, 0)    # 正左
+	ge_bb.cell = ge_golem.cell + Vector2i(-1, -1)  # 左上斜角
+	ge_c.cell = ge_golem.cell + Vector2i(-2, 0)    # 两格外
+	var ge_cast := ge_b.cast_quake(ge_golem)
+	_check(ge_cast and ge_a.hp == 200 - 18 and ge_bb.hp == 200 - 18 and ge_c.hp == 200,
+		"震撼：八格内各吃 18（9 × 200%%），两格外不吃（实际 %d / %d / %d）" % [
+			ge_a.hp, ge_bb.hp, ge_c.hp])
+	_check(ge_golem.skill_cd == 5 and ge_golem.rage_locked,
+		"震撼用完进入 5 回合冷却（CD %d）" % ge_golem.skill_cd)
+	_check(not ge_b.cast_quake(ge_golem), "冷却中不能连续震撼")
+	ge_golem.skill_cd = 0
+	ge_golem.rage_locked = false
+	ge_a.cell = Vector2i(2, 2)
+	ge_bb.cell = Vector2i(2, 3)
+	ge_c.cell = Vector2i(2, 4)
+	_check(not ge_b.cast_quake(ge_golem), "身边八格没人时不会空放震撼")
+	ge_b.queue_free()
+	ge_rs.queue_free()
+
+	# ---- 关底 BOSS（第 16 站随机二选一）：森林石头人 ----
+	var fg_seen := 0
+	var tg_seen := 0
+	var fg_ok := true
+	for k in 150:
+		rs.reset(true)
+		var bn: Dictionary = rs.nodes[15]
+		var bk := String(bn.get("kind", ""))
+		if bk == "forest_golem":
+			fg_seen += 1
+			if int(bn["hp"]) != 260 or int(bn["atk"]) != 13 or int(bn["spd"]) != 7:
+				fg_ok = false
+		elif bk == "white_tiger":
+			tg_seen += 1
+			if int(bn["hp"]) != 300 or int(bn["atk"]) != 16 or int(bn["spd"]) != 15:
+				fg_ok = false
+		elif bk != "goblins":
+			fg_ok = false
+	_check(fg_ok, "第 16 站只会是哥布林将军 / 森林石头人 / 白虎")
+	_check(fg_seen > 0 and tg_seen > 0 and fg_seen + tg_seen < 150,
+		"森林石头人与白虎都会随机出现（150 局里 %d / %d 局）" % [fg_seen, tg_seen])
+	rs.reset(false)
+	_check(String(rs.nodes[15]["kind"]) == "goblins", "确定性模式下第 16 站仍是哥布林将军")
+
+	var fg_node: Dictionary = {"index": 15, "boss": true}
+	var fg_rs = load("res://scripts/run_state.gd").new()
+	root.add_child(fg_rs)
+	fg_rs._make_forest_golem_boss(fg_node)
+	var fg_b := Battle.new()
+	root.add_child(fg_b)
+	fg_b.setup([
+		{"job": "swordsman", "name": "甲", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+		{"job": "swordsman", "name": "乙", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+		{"job": "swordsman", "name": "丙", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+	], fg_node)
+	_check(fg_b.units.size() == 5,
+		"森林石头人战是 3 剑士 + 森林石头人 + 石头人（实际 %d）" % fg_b.units.size())
+	var fg_boss: Battle.UnitData = fg_b.units[3]
+	var fg_golem: Battle.UnitData = fg_b.units[4]
+	_check(fg_boss.kind == "forest_golem" and fg_boss.size == 2 and fg_boss.max_hp == 260
+		and fg_boss.atk == 13 and fg_boss.spd == 7 and fg_boss.move_range == 4
+		and fg_boss.crit == 15 and fg_boss.attack_range == 1,
+		"森林石头人占 4 格 / 260 血 / 攻 13 / 速 7 / 移动 4 / 暴击 15%%（实际 %d / %d / %d / %d / %d / %d%%）" % [
+			fg_boss.size, fg_boss.max_hp, fg_boss.atk, fg_boss.spd, fg_boss.move_range,
+			fg_boss.crit])
+	_check(fg_golem.kind == "golem" and fg_golem.max_hp == 120 and fg_golem.atk == 9
+		and fg_golem.spd == 8 and fg_golem.skill == "quake" and fg_golem.skill_cd_max == 5,
+		"随行的石头人 120 血 / 攻 9 / 速 8 / 技能「震撼」CD5")
+	_check(fg_boss.skill == "quake" and fg_boss.skill_cd_max == 5
+		and fg_boss.skill2 == "fossil" and fg_boss.skill2_cd_max == 10
+		and fg_boss.skill3 == "moss" and fg_boss.skill3_cd_max == 4
+		and fg_boss.moss_pct == 15,
+		"森林石头人三个技能：震撼 CD5 / 化石 CD10 / 苔藓 CD4（回 15% 生命上限）")
+	# 占地：以 cell 为左上角的 2×2，四格都算它
+	_check(fg_b.cells_of(fg_boss).size() == 4 and fg_b.unit_at(fg_boss.cell) == fg_boss
+		and fg_b.unit_at(fg_boss.cell + Vector2i(1, 1)) == fg_boss
+		and fg_b.unit_at(fg_boss.cell + Vector2i(2, 0)) == null,
+		"森林石头人占 4 格：左上锚点和右下角都算它，锚点右边一格是空的")
+	var fg_near := false
+	for c in fg_b.obstacles:
+		if fg_b.cheb_to_unit(c, fg_boss) <= 2:
+			fg_near = true
+	_check(not fg_near, "障碍不会撒在森林石头人占位的 2 格以内")
+	# 震撼：2×2 的外圈 12 格，贴边的和斜角的都吃，两格外不吃
+	var fg_a: Battle.UnitData = fg_b.units[0]
+	var fg_bb: Battle.UnitData = fg_b.units[1]
+	var fg_c: Battle.UnitData = fg_b.units[2]
+	fg_a.cell = fg_boss.cell + Vector2i(-1, 0)     # 贴着左边
+	fg_bb.cell = fg_boss.cell + Vector2i(-1, -1)   # 左上斜角
+	fg_c.cell = fg_boss.cell + Vector2i(-2, 0)     # 两格外
+	_check(fg_b.can_attack(fg_boss, fg_a) and not fg_b.can_attack(fg_boss, fg_bb),
+		"近战只能打贴着占位的格子，斜角打不到")
+	var fg_cast := fg_b.cast_quake(fg_boss)
+	_check(fg_cast and fg_a.hp == 200 - 26 and fg_bb.hp == 200 - 26 and fg_c.hp == 200,
+		"震撼：外圈 12 格各吃 26（13 × 200%%），两格外不吃（实际 %d / %d / %d）" % [
+			fg_a.hp, fg_bb.hp, fg_c.hp])
+	_check(fg_boss.skill_cd == 5 and fg_boss.rage_locked,
+		"震撼用完进入 5 回合冷却（CD %d）" % fg_boss.skill_cd)
+	_check(not fg_b.cast_quake(fg_boss), "冷却中不能连续震撼")
+	# 化石：离它最近的一块石头变成一只石头人，冷却 10 回合
+	fg_boss.rage_locked = false
+	fg_boss.skill_cd = 0
+	fg_b.obstacles.clear()
+	fg_b.rocks.clear()
+	fg_b.obstacles.append(Vector2i(20, 20))
+	fg_b.rocks.append(Vector2i(20, 20))
+	fg_b.obstacles.append(Vector2i(27, 5))
+	fg_b.rocks.append(Vector2i(27, 5))
+	var fg_before := fg_b.units.size()
+	var fg_fossil := fg_b.cast_fossil(fg_boss)
+	var fg_new: Battle.UnitData = fg_b.units[fg_b.units.size() - 1]
+	_check(fg_fossil and fg_b.units.size() == fg_before + 1 and fg_new.kind == "golem"
+		and fg_new.cell == Vector2i(27, 5) and fg_new.max_hp == 120 and fg_new.atk == 9
+		and fg_new.spd == 8 and fg_new.move_range == 3 and fg_new.skill == "quake"
+		and fg_new.skill_cd_max == 5,
+		"化石：离它最近的石头（%s）变成一只 120 血 / 攻 9 / 速 8 的石头人" % fg_b.coord_name(fg_new.cell))
+	_check(not fg_b.rocks.has(Vector2i(27, 5)) and not fg_b.obstacles.has(Vector2i(27, 5)),
+		"被变成石头人的那块石头从障碍里消失")
+	_check(fg_boss.skill2_cd == 10 and not fg_b.cast_fossil(fg_boss),
+		"化石冷却 10 回合，冷却中不能再放")
+	# 苔藓：外圈 12 格里的石头人回 15% 生命上限，冷却 4 回合
+	fg_boss.rage_locked = false
+	fg_boss.skill2_cd = 0
+	fg_golem.cell = fg_boss.cell + Vector2i(-1, 1)   # 左下斜角，在外圈里
+	fg_golem.hp = 100
+	fg_new.cell = fg_boss.cell + Vector2i(-3, 0)     # 外圈之外
+	fg_new.hp = 60
+	var fg_moss := fg_b.cast_moss(fg_boss)
+	_check(fg_moss and fg_golem.hp == 118 and fg_new.hp == 60,
+		"苔藓：外圈里的石头人回 18（120 × 15%%），外圈外的不回（实际 %d / %d）" % [
+			fg_golem.hp, fg_new.hp])
+	_check(fg_boss.skill3_cd == 4 and not fg_b.cast_moss(fg_boss),
+		"苔藓冷却 4 回合，冷却中不能再放")
+	fg_boss.skill3_cd = 0
+	fg_boss.rage_locked = false
+	fg_golem.hp = fg_golem.max_hp
+	_check(not fg_b.cast_moss(fg_boss), "外圈里没有受伤的石头人时不会空放苔藓")
+	# 移动：整块占位一起滑，钻不过窄缝
+	fg_b.obstacles.clear()
+	fg_b.rocks.clear()
+	fg_a.cell = Vector2i(2, 2)
+	fg_bb.cell = Vector2i(2, 3)
+	fg_c.cell = Vector2i(2, 4)
+	fg_golem.cell = Vector2i(2, 20)
+	fg_new.cell = Vector2i(3, 20)
+	var fg_reach := fg_b.reachable_cells(fg_boss)
+	_check(fg_reach.has(fg_boss.cell + Vector2i(-4, 0))
+		and not fg_reach.has(fg_boss.cell + Vector2i(-5, 0)),
+		"森林石头人移动 4 格：能滑到 4 格外，5 格外到不了")
+	for y in Battle.GRID_Y:
+		fg_b.obstacles.append(Vector2i(fg_boss.cell.x - 1, y))
+	var fg_walled := true
+	for c in fg_b.reachable_cells(fg_boss):
+		if c.x < fg_boss.cell.x:
+			fg_walled = false
+	_check(fg_walled, "整面墙挡住时，2×2 的占位钻不过去")
+	fg_b.obstacles.clear()
+	fg_a.cell = fg_boss.cell + Vector2i(-1, 0)
+	var fg_from := fg_boss.cell
+	fg_b.perform_move(fg_boss, fg_from + Vector2i(-1, 0))
+	_check(fg_boss.cell == fg_from, "占位被别的单位堵住时 perform_move 挪不动")
+	fg_a.cell = Vector2i(2, 2)
+	fg_b.perform_move(fg_boss, fg_from + Vector2i(-2, 0))
+	_check(fg_boss.cell == fg_from + Vector2i(-2, 0), "空位上可以整块挪过去")
+	fg_b.queue_free()
+	fg_rs.queue_free()
+
+	# ---- 关底 BOSS（随机三选一）：白虎 ----
+	var tg_node: Dictionary = {"index": 15, "boss": true}
+	var tg_rs = load("res://scripts/run_state.gd").new()
+	root.add_child(tg_rs)
+	tg_rs._make_white_tiger_boss(tg_node)
+	var tg_b := Battle.new()
+	root.add_child(tg_b)
+	tg_b.setup([
+		{"job": "swordsman", "name": "甲", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+		{"job": "swordsman", "name": "乙", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+		{"job": "swordsman", "name": "丙", "hp": 200, "max_hp": 200, "atk": 10, "spd": 10, "range": 1},
+	], tg_node)
+	_check(tg_b.units.size() == 4, "白虎战是 3 剑士 + 白虎（实际 %d）" % tg_b.units.size())
+	var tg_tiger: Battle.UnitData = tg_b.units[3]
+	_check(tg_tiger.kind == "white_tiger" and tg_tiger.size == 3 and tg_tiger.max_hp == 300
+		and tg_tiger.atk == 16 and tg_tiger.spd == 15 and tg_tiger.move_range == 3
+		and tg_tiger.attack_range == 1 and tg_tiger.dodge == 10 and tg_tiger.crit == 20,
+		"白虎占 9 格 / 300 血 / 攻 16 / 速 15 / 移动 3 / 射程 1 / 闪避 10%% / 暴击 20%%（实际 %d / %d / %d / %d / %d / %d / %d%% / %d%%）" % [
+			tg_tiger.size, tg_tiger.max_hp, tg_tiger.atk, tg_tiger.spd, tg_tiger.move_range,
+			tg_tiger.attack_range, tg_tiger.dodge, tg_tiger.crit])
+	_check(tg_b.cells_of(tg_tiger).size() == 9 and tg_b.unit_at(tg_tiger.cell) == tg_tiger
+		and tg_b.unit_at(tg_tiger.cell + Vector2i(2, 2)) == tg_tiger
+		and tg_b.unit_at(tg_tiger.cell + Vector2i(3, 0)) == null,
+		"白虎占 9 格：左上锚点到右下角都算它，锚点右边三格是空的")
+	# 飞走：接下来 4 回合闪避 +15%、移动 +2，冷却 6 回合，用完这回合不能再普攻
+	_check(tg_tiger.skill == "flee" and tg_tiger.skill_cd_max == 6 and tg_tiger.flee_max == 4
+		and tg_tiger.flee_dodge == 15 and tg_tiger.flee_move == 2,
+		"白虎技能「飞走」：冷却 6 回合、持续 4 回合、闪避 +15%、移动 +2")
+	_check(tg_tiger.dodge_now() == 10 and tg_tiger.move_now() == 3,
+		"没放飞走时闪避 10% / 移动 3")
+	var tg_flee := tg_b.cast_flee(tg_tiger)
+	_check(tg_flee and tg_tiger.flee_turns == 4 and tg_tiger.skill_cd == 6 and tg_tiger.rage_locked,
+		"飞走：进入 4 回合加成、6 回合冷却，当回合不能再普攻")
+	_check(tg_tiger.dodge_now() == 25 and tg_tiger.move_now() == 5,
+		"飞走期间闪避 25%% / 移动 5（实际 %d%% / %d）" % [tg_tiger.dodge_now(), tg_tiger.move_now()])
+	_check(not tg_b.cast_flee(tg_tiger), "冷却中不能连续飞走")
+	for i in 4:
+		tg_b._apply_round_talents()
+	_check(tg_tiger.flee_turns == 0 and tg_tiger.dodge_now() == 10 and tg_tiger.move_now() == 3,
+		"4 回合后加成消失：闪避回到 10% / 移动回到 3")
+	_check(tg_tiger.skill_cd == 2,
+		"飞走冷却 6 回合已过 4 回合，还剩 2（实际 %d）" % tg_tiger.skill_cd)
+	# 虎啸：接下来 4 回合攻击 +4、暴击 +15%，冷却 6 回合，用完这回合不能再普攻
+	_check(tg_tiger.skill4 == "tiger_roar" and tg_tiger.skill4_cd_max == 6,
+		"白虎会「虎啸」，冷却 6 回合")
+	_check(tg_tiger.atk_now() == 16 and tg_tiger.crit_now() == 20,
+		"没放虎啸时攻击 16 / 暴击 20%%（实际 %d / %d%%）" % [tg_tiger.atk_now(), tg_tiger.crit_now()])
+	tg_tiger.rage_locked = false
+	var tg_roar := tg_b.cast_tiger_roar(tg_tiger)
+	_check(tg_roar and tg_tiger.tiger_roar_turns == 4 and tg_tiger.skill4_cd == 6
+		and tg_tiger.rage_locked,
+		"虎啸：进入 4 回合加成、6 回合冷却，当回合不能再普攻")
+	_check(tg_tiger.atk_now() == 20 and tg_tiger.crit_now() == 35,
+		"虎啸期间攻击 20（16 + 4）/ 暴击 35%%（20 + 15）（实际 %d / %d%%）" % [
+			tg_tiger.atk_now(), tg_tiger.crit_now()])
+	_check(not tg_b.cast_tiger_roar(tg_tiger), "冷却中不能连续虎啸")
+	for i in 4:
+		tg_b._apply_round_talents()
+	_check(tg_tiger.tiger_roar_turns == 0 and tg_tiger.atk_now() == 16
+		and tg_tiger.crit_now() == 20,
+		"4 回合后加成消失：攻击回到 16 / 暴击回到 20%")
+	# 近战只能打贴着占位的格子，斜角打不到
+	var tg_a: Battle.UnitData = tg_b.units[0]
+	var tg_bb: Battle.UnitData = tg_b.units[1]
+	tg_a.cell = tg_tiger.cell + Vector2i(-1, 1)     # 贴着左边
+	tg_bb.cell = tg_tiger.cell + Vector2i(-1, -1)   # 左上斜角
+	_check(tg_b.can_attack(tg_tiger, tg_a) and not tg_b.can_attack(tg_tiger, tg_bb),
+		"近战只能打贴着占位的格子，斜角打不到")
+	# 闪避：整块占位要能往远离攻击者的方向退一格
+	_check(tg_b._escape_cell(tg_a, tg_tiger) == tg_tiger.cell + Vector2i(1, 0),
+		"闪避落点：整块往远离攻击者的方向退一格")
+	tg_bb.cell = tg_tiger.cell + Vector2i(3, 1)     # 退路上站着人
+	_check(tg_b._escape_cell(tg_a, tg_tiger).x < 0, "退路上有单位时不能闪避")
+	# 移动：整块占位一起滑
+	tg_b.obstacles.clear()
+	tg_b.rocks.clear()
+	tg_a.cell = Vector2i(2, 2)
+	tg_bb.cell = Vector2i(2, 3)
+	tg_b.units[2].cell = Vector2i(2, 4)
+	var tg_reach := tg_b.reachable_cells(tg_tiger)
+	_check(tg_reach.has(tg_tiger.cell + Vector2i(-3, 0))
+		and not tg_reach.has(tg_tiger.cell + Vector2i(-4, 0)),
+		"白虎移动 3 格：能滑到 3 格外，4 格外到不了")
+	tg_tiger.flee_turns = 3
+	tg_reach = tg_b.reachable_cells(tg_tiger)
+	_check(tg_reach.has(tg_tiger.cell + Vector2i(-5, 0))
+		and not tg_reach.has(tg_tiger.cell + Vector2i(-6, 0)),
+		"飞走期间移动 5 格：能滑到 5 格外，6 格外到不了")
+	tg_tiger.flee_turns = 0
+	# 跳劈：4 格内血量最低的敌人，整块跳到它身边，150% 伤害，冷却 4 回合
+	_check(tg_tiger.skill2 == "leap" and tg_tiger.skill2_cd_max == 4,
+		"白虎会「跳劈」，冷却 4 回合")
+	tg_a.cell = tg_tiger.cell + Vector2i(-3, 1)     # 3 格外
+	tg_bb.cell = tg_tiger.cell + Vector2i(-4, 1)    # 4 格外
+	tg_a.hp = 100
+	tg_bb.hp = 150
+	_check(tg_b.leap_target(tg_tiger) == tg_a, "跳劈挑 4 格内血量最低的敌人")
+	var tg_leap := tg_b.cast_leap(tg_tiger, tg_a)
+	_check(tg_leap and tg_a.hp == 100 - 24 and tg_b.dist_units(tg_tiger, tg_a) == 1,
+		"跳劈：整块跳到目标身边，打 24（16 × 150%%），落点贴着目标")
+	_check(tg_tiger.skill2_cd == 4 and tg_tiger.rage_locked,
+		"跳劈后冷却 4 回合，当回合不再普攻")
+	_check(not tg_b.cast_leap(tg_tiger, tg_bb), "冷却中不能连续跳劈")
+	# 飞爪：贴着占位某一侧的整块 3×3，60% 伤害，35% 流血，冷却 5 回合
+	_check(tg_tiger.skill3 == "claw" and tg_tiger.skill3_cd_max == 5,
+		"白虎会「飞爪」，冷却 5 回合")
+	tg_tiger.cell = Vector2i(23, 11)                 # 回到出生锚点：占 x23-25 / y11-13
+	tg_tiger.rage_locked = false
+	tg_tiger.skill2_cd = 0
+	tg_b.obstacles.clear()
+	tg_b.rocks.clear()
+	var tg_claw_l := tg_b.claw_cells(tg_tiger, Vector2i(-1, 0))
+	var tg_claw_r := tg_b.claw_cells(tg_tiger, Vector2i(1, 0))
+	var tg_claw_u := tg_b.claw_cells(tg_tiger, Vector2i(0, -1))
+	var tg_claw_d := tg_b.claw_cells(tg_tiger, Vector2i(0, 1))
+	_check(tg_claw_l.size() == 9 and tg_claw_l.has(Vector2i(20, 11)) and tg_claw_l.has(Vector2i(22, 13))
+		and not tg_claw_l.has(Vector2i(23, 11)) and not tg_claw_l.has(Vector2i(19, 12))
+		and tg_claw_r.has(Vector2i(26, 11)) and tg_claw_r.has(Vector2i(28, 13))
+		and tg_claw_u.has(Vector2i(23, 8)) and tg_claw_u.has(Vector2i(25, 10))
+		and tg_claw_d.has(Vector2i(23, 14)) and tg_claw_d.has(Vector2i(25, 16)),
+		"飞爪范围：选哪一侧就是贴着那一侧、与白虎对齐的整块 3×3")
+	tg_a.cell = Vector2i(22, 12)            # 左侧区域里，贴着白虎
+	tg_bb.cell = Vector2i(20, 13)           # 左侧区域里，离白虎 3 格
+	tg_b.units[2].cell = Vector2i(26, 12)   # 右侧区域里
+	tg_a.hp = 200
+	tg_bb.hp = 200
+	tg_b.units[2].hp = 200
+	var tg_claw := tg_b.cast_claw(tg_tiger, Vector2i(-1, 0))
+	_check(tg_claw and tg_a.hp == 200 - 10 and tg_bb.hp == 200 - 10 and tg_b.units[2].hp == 200,
+		"飞爪：左侧 3×3 里的两个敌人各吃 10（16 × 60%），右侧的不吃")
+	_check(tg_tiger.skill3_cd == 5 and tg_tiger.rage_locked,
+		"飞爪后冷却 5 回合，当回合不再普攻")
+	_check(not tg_b.cast_claw(tg_tiger, Vector2i(-1, 0)), "冷却中不能连续飞爪")
+	tg_tiger.skill3_cd = 0
+	tg_tiger.rage_locked = false
+	tg_bb.cell = Vector2i(26, 12)
+	tg_b.units[2].cell = Vector2i(27, 13)
+	_check(tg_b.claw_best_dir(tg_tiger) == Vector2i(1, 0),
+		"飞爪挑敌人最多的方向（右侧 2 个 / 左侧 1 个）")
+	tg_bb.cell = Vector2i(2, 2)
+	tg_b.units[2].cell = Vector2i(2, 3)
+	var tg_bleeds := 0
+	var tg_bleed_ok := true
+	for i in 200:
+		tg_tiger.skill3_cd = 0
+		tg_tiger.rage_locked = false
+		tg_a.hp = 200
+		tg_a.bleed_turns = 0
+		tg_a.bleed_pct = 0
+		tg_b.cast_claw(tg_tiger, Vector2i(-1, 0))
+		if tg_a.bleed_turns > 0:
+			tg_bleeds += 1
+			if tg_a.bleed_turns != 3 or tg_a.bleed_pct != 3:
+				tg_bleed_ok = false
+	_check(tg_bleed_ok and tg_bleeds > 40 and tg_bleeds < 110,
+		"飞爪流血是 35%% 概率触发，流血 3 回合 / 每次 3%%（200 次里 %d 次）" % tg_bleeds)
+	tg_a.cell = Vector2i(2, 4)
+	tg_tiger.skill3_cd = 0
+	tg_tiger.rage_locked = false
+	_check(tg_b.claw_best_dir(tg_tiger) == Vector2i.ZERO
+		and not tg_b.cast_claw(tg_tiger, Vector2i(-1, 0)),
+		"四个方向的 3×3 里都没有敌人时不会空放飞爪")
+	tg_b.queue_free()
+	tg_rs.queue_free()
+
+	# ---- 三级精英：狼骑兵 + 3 条狼 ----
 	var e2count := 0
 	var e2zero := 0
 	var e2one := 0
@@ -766,7 +1185,7 @@ func _initialize() -> void:
 				e2count += 1
 				var ei := int(n["index"])
 				e2stations[ei] = int(e2stations.get(ei, 0)) + 1
-				if ei < 5 or ei > 8:
+				if ei < 10 or ei > 13:
 					e2ok = false
 				if int(n["hp"]) != int(rs.RIDER_HP) or int(n["atk"]) != int(rs.RIDER_ATK) \
 						or int(n["spd"]) != 12:
@@ -779,12 +1198,12 @@ func _initialize() -> void:
 			e2zero += 1
 		else:
 			e2one += 1
-	_check(e2ok, "二级精英只落在第 6～9 站、每局最多 1 个（共 %d 个 / 150 局）" % e2count)
+	_check(e2ok, "三级精英只落在第 11～14 站、每条路最多 1 个（共 %d 个 / 150 局）" % e2count)
 	_check(e2zero > 0 and e2one > 0,
-		"二级精英可以没有，也可以有 1 个（%d / %d）" % [e2zero, e2one])
-	_check(e2stations.size() == 4, "第 6～9 站都可能刷狼骑兵（%s）" % str(e2stations))
+		"三级精英可以没有，也可以有 1 个（%d / %d）" % [e2zero, e2one])
+	_check(e2stations.size() == 4, "第 11～14 站都可能刷狼骑兵（%s）" % str(e2stations))
 
-	var wrnode: Dictionary = {"index": 5}
+	var wrnode: Dictionary = {"index": 10}
 	var wrrs = load("res://scripts/run_state.gd").new()
 	root.add_child(wrrs)
 	wrrs._make_wolf_elite(wrnode)
@@ -792,7 +1211,7 @@ func _initialize() -> void:
 	root.add_child(wrb)
 	wrb.setup([{"job": "swordsman", "name": "剑士", "hp": 200, "max_hp": 200, "atk": 10,
 		"spd": 10, "range": 1}], wrnode)
-	_check(wrb.units.size() == 5, "狼骑兵战是 1 剑士 + 骑兵 + 3 狼（实际 %d）" % wrb.units.size())
+	_check(wrb.units.size() == 7, "狼骑兵战是 1 剑士 + 骑兵 + 5 狼（实际 %d）" % wrb.units.size())
 	var wrider: Battle.UnitData = wrb.units[1]
 	var wwolves: Array = []
 	for u in wrb.units:
@@ -801,42 +1220,69 @@ func _initialize() -> void:
 	_check(wrider.kind == "wolf_rider" and wrider.max_hp == int(rs.RIDER_HP) \
 		and wrider.atk == int(rs.RIDER_ATK) and wrider.spd == 12,
 		"狼骑兵 %d 血 / 攻 %d / 速 12" % [int(rs.RIDER_HP), int(rs.RIDER_ATK)])
-	_check(wwolves.size() == 3, "带 3 条狼（实际 %d）" % wwolves.size())
+	_check(wwolves.size() == 5, "带 5 条狼（实际 %d）" % wwolves.size())
 	_check(wrider.dodge == 15, "狼骑兵 15%% 闪避（实际 %d%%）" % wrider.dodge)
-	_check(wwolves[0].dodge == 15, "狼 15%% 闪避（实际 %d%%）" % wwolves[0].dodge)
+	_check(wwolves[0].dodge == 20, "狼 20%% 闪避（实际 %d%%）" % wwolves[0].dodge)
 	_check(wrider.skill == "slash" and wrider.skill2 == "howl" and wrider.can_skill2(),
 		"狼骑兵带「劈砍」和「嚎叫」")
-	# 嚎叫：3 格内的狼 +2 攻，持续 3 回合
+	# 嚎叫：5 格内的狼 +3 攻，持续 5 回合
 	var whero: Battle.UnitData = wrb.units[0]
 	whero.cell = Vector2i(2, 12)
 	wrider.cell = Vector2i(10, 12)
+	var howl_cells := [Vector2i(11, 12), Vector2i(12, 12), Vector2i(13, 12),
+		Vector2i(11, 11), Vector2i(12, 11)]
 	for i in wwolves.size():
-		wwolves[i].cell = Vector2i(10 + i + 1, 12)
+		wwolves[i].cell = howl_cells[i % howl_cells.size()]
 	_check(wrb.cast_howl(wrider), "嚎叫可以发动")
 	var buffed_ok := true
 	for w in wwolves:
-		if w.atk_buff != 2 or w.atk_buff_turns != 3:
+		if w.atk_buff != 3 or w.atk_buff_turns != 5:
 			buffed_ok = false
-		if w.atk_now() != int(rs.WOLF_ATK) + 2:
+		if w.atk_now() != int(rs.WOLF_ATK) + 3:
 			buffed_ok = false
-	_check(buffed_ok, "3 格内的狼攻击 +2（%d → %d）" % [rs.WOLF_ATK, rs.WOLF_ATK + 2])
+	_check(buffed_ok, "5 格内的狼攻击 +3（%d → %d）" % [rs.WOLF_ATK, rs.WOLF_ATK + 3])
 	_check(wrider.skill2_cd == 4, "嚎叫冷却 4 回合")
-	# 超出 3 格的狼吃不到
+	# 正好 5 格的吃得到，超过 5 格的吃不到
+	var edge_wolf: Battle.UnitData = wwolves[1]
+	edge_wolf.atk_buff = 0
+	edge_wolf.atk_buff_turns = 0
+	edge_wolf.cell = Vector2i(15, 12)
 	var far_wolf: Battle.UnitData = wwolves[0]
 	far_wolf.atk_buff = 0
 	far_wolf.atk_buff_turns = 0
-	far_wolf.cell = Vector2i(14, 12)
+	far_wolf.cell = Vector2i(16, 12)
 	wrider.skill2_cd = 0
 	wrb.cast_howl(wrider)
-	_check(far_wolf.atk_buff == 0, "超过 3 格的狼不会被加攻")
-	# 3 回合后消失
-	far_wolf.atk_buff = 2
-	far_wolf.atk_buff_turns = 3
+	_check(edge_wolf.atk_buff == 3 and edge_wolf.atk_buff_turns == 5,
+		"正好 5 格的狼会被加攻")
+	_check(far_wolf.atk_buff == 0, "超过 5 格的狼不会被加攻")
+	# 5 回合后消失
+	far_wolf.atk_buff = 3
+	far_wolf.atk_buff_turns = 5
+	for tick in 4:
+		wrb._apply_round_talents()
+	_check(far_wolf.atk_buff == 3 and far_wolf.atk_buff_turns == 1, "加攻还剩 1 回合")
 	wrb._apply_round_talents()
-	wrb._apply_round_talents()
-	_check(far_wolf.atk_buff == 2 and far_wolf.atk_buff_turns == 1, "加攻还剩 1 回合")
-	wrb._apply_round_talents()
-	_check(far_wolf.atk_buff == 0 and far_wolf.atk_buff_turns == 0, "3 回合后加攻消失")
+	_check(far_wolf.atk_buff == 0 and far_wolf.atk_buff_turns == 0, "5 回合后加攻消失")
+
+	# ---- 敌方范围技能盖住的格子（给演出层标范围用）----
+	var aring_unit: Battle.UnitData = wrb.units[0]
+	aring_unit.cell = Vector2i(10, 10)
+	_check(wrb.ring_cells(aring_unit).size() == 8,
+		"1 格单位的外圈是 8 格（实际 %d）" % wrb.ring_cells(aring_unit).size())
+	aring_unit.size = 2
+	var ring2 := wrb.ring_cells(aring_unit)
+	_check(ring2.size() == 12, "2×2 单位的外圈是 12 格（实际 %d）" % ring2.size())
+	_check(not ring2.has(aring_unit.cell) and not ring2.has(aring_unit.cell + Vector2i(1, 1)),
+		"外圈不含自己的占位")
+	aring_unit.size = 3
+	_check(wrb.ring_cells(aring_unit).size() == 16,
+		"3×3 单位的外圈是 16 格（实际 %d）" % wrb.ring_cells(aring_unit).size())
+	aring_unit.size = 1
+	_check(wrb.radius_cells(wrider, 5).size() == 120,
+		"嚎叫范围 5 格：11×11 去掉自己（实际 %d）" % wrb.radius_cells(wrider, 5).size())
+	_check(wrb.radius_cells(wrider, 4).size() == 80,
+		"战吼范围 4 格：9×9 去掉自己（实际 %d）" % wrb.radius_cells(wrider, 4).size())
 
 	# ---- 二级战斗：哥布林新兵 + 哥布林刺客 ----
 	var tb2 := Battle.new()
@@ -913,25 +1359,29 @@ func _initialize() -> void:
 
 
 	# ---- BOSS：哥布林将军（战吼 / 跳劈）+ 狂战士 ----
+	# 第 16 站现在是随机三选一，这一段要断言将军，先把路线切回确定性模式
+	rs.reset(false)
 	_check(String(rs.nodes[15]["name"]) == "哥布林将军"
 		and int(rs.nodes[15]["hp"]) == 110 and int(rs.nodes[15]["atk"]) == 12
 		and int(rs.nodes[15]["spd"]) == 10,
 		"第 16 站是哥布林将军（110 血 / 攻 12 / 速 10）")
 	var boss_units: Array = rs.nodes[15]["units"]
-	_check(boss_units.size() == 5, "BOSS 队伍 5 条配置（实际 %d）" % boss_units.size())
+	_check(boss_units.size() == 6, "BOSS 队伍 6 条配置（实际 %d）" % boss_units.size())
 	_check(String(boss_units[0]["kind"]) == "goblin_general"
 		and String(boss_units[1]["kind"]) == "goblin_berserk"
 		and String(boss_units[2]["kind"]) == "goblin_thrower"
 		and String(boss_units[3]["kind"]) == "goblin_warrior"
 		and int(boss_units[3]["count"]) == 2
-		and String(boss_units[4]["kind"]) == "goblin_thief",
-		"BOSS 队伍 = 将军 + 狂战士 + 飞斧手 + 2 战士 + 刺客")
+		and String(boss_units[4]["kind"]) == "goblin_thief"
+		and String(boss_units[5]["kind"]) == "goblin_blade"
+		and int(boss_units[5]["count"]) == 2,
+		"BOSS 队伍 = 将军 + 狂战士 + 飞斧手 + 2 战士 + 刺客 + 2 刀手")
 
 	var bp := Battle.new()
 	root.add_child(bp)
 	bp.setup([{"job": "swordsman", "name": "剑士", "hp": 70, "max_hp": 70, "atk": 10,
 		"spd": 10, "range": 1}], rs.nodes[15])
-	_check(bp.units.size() == 7, "BOSS 战：剑士 + 6 个敌人（实际 %d）" % bp.units.size())
+	_check(bp.units.size() == 9, "BOSS 战：剑士 + 8 个敌人（实际 %d）" % bp.units.size())
 	var gen: Battle.UnitData = null
 	var bers: Battle.UnitData = null
 	for u in bp.units:
@@ -949,7 +1399,7 @@ func _initialize() -> void:
 	bp.begin()
 	var hero: Battle.UnitData = bp.units[0]
 
-	# 战吼：3 格内哥布林攻击 +20%
+	# 战吼：4 格内哥布林攻击 +25%
 	bp.obstacles.clear()
 	bp.rocks.clear()
 	bp.crit_disabled = true
@@ -959,10 +1409,10 @@ func _initialize() -> void:
 	hero.cell = Vector2i(8, 12)
 	var bers_atk0 := bers.atk_now()
 	_check(bp.cast_warcry(gen), "战吼可以发动")
-	_check(bers.atk_pct == 20 and bers.atk_pct_turns == 3,
-		"狂战士获得 +20%% 攻击，持续 3 回合")
-	_check(bers.atk_now() == roundi(float(bers_atk0) * 1.2),
-		"攻击 %d → %d（+20%%）" % [bers_atk0, bers.atk_now()])
+	_check(bers.atk_pct == 25 and bers.atk_pct_turns == 3,
+		"狂战士获得 +25%% 攻击，持续 3 回合")
+	_check(bers.atk_now() == roundi(float(bers_atk0) * 1.25),
+		"攻击 %d → %d（+25%%）" % [bers_atk0, bers.atk_now()])
 	_check(gen.skill_cd == 4 and not gen.can_skill(), "战吼后冷却 4 回合")
 	_check(gen.rage_locked, "战吼当回合不能再普攻")
 	# 3 回合后消失
@@ -978,7 +1428,7 @@ func _initialize() -> void:
 	bers.atk_pct_turns = 0
 	bers.cell = Vector2i(22, 12)
 	_check(bp.cast_warcry(gen), "战吼可以再放")
-	_check(bers.atk_pct_turns == 0, "3 格外的哥布林不吃战吼")
+	_check(bers.atk_pct_turns == 0, "4 格外的哥布林不吃战吼")
 
 	# 跳劈：跳到 4 格内血量最低的敌人身边，150% 伤害
 	gen.skill2_cd = 0
@@ -1113,7 +1563,7 @@ func _initialize() -> void:
 	var rth: Battle.UnitData = rb.units[1]
 	_check(rth.skill == "rend" and rth.skill_cd_max == 3 and rth.can_skill(),
 		"刺客带「撕裂」，冷却 3 回合")
-	_check(rth.dodge == 25, "哥布林刺客有 25%% 闪避（实际 %d%%）" % rth.dodge)
+	_check(rth.dodge == 15, "哥布林刺客有 15%% 闪避（实际 %d%%）" % rth.dodge)
 	rth.cell = Vector2i(10, 12)
 	rsw.cell = Vector2i(11, 12)
 	rb.obstacles.clear()
@@ -1159,8 +1609,8 @@ func _initialize() -> void:
 	var am: Dictionary = ars.party[0]
 	_check(String(am["promo"]) == "hunter" and int(am["mana_max"]) == 12
 		and ars.member_name(am) == "猎人", "转职猎人：获得 12 点气")
-	_check(int(ars.member_max_hp(am)) == 67 and int(ars.member_atk(am)) == 13,
-		"猎人 67 血 / 13 攻（Lv.5 再 +20%%）")
+	_check(int(ars.member_max_hp(am)) == 71 and int(ars.member_atk(am)) == 14,
+		"猎人 71 血 / 14 攻（Lv.5 复利后再 ×1.2）")
 
 	var hb := Battle.new()
 	root.add_child(hb)
@@ -1200,8 +1650,8 @@ func _initialize() -> void:
 	root.add_child(squad)
 	squad.setup([{"job": "swordsman", "name": "剑士", "hp": 70, "max_hp": 70, "atk": 10,
 		"spd": 10, "range": 1}], rs.nodes[15])
-	_check(squad.units.size() == 7,
-		"关底是 6 个敌人（共 %d 个单位）" % squad.units.size())
+	_check(squad.units.size() == 9,
+		"关底是 8 个敌人（共 %d 个单位）" % squad.units.size())
 	var gen2: Battle.UnitData = squad.units[1]
 	var bers2: Battle.UnitData = squad.units[2]
 	_check(gen2.display == "哥布林将军" and gen2.max_hp == 110 and gen2.atk == 12
@@ -1214,15 +1664,20 @@ func _initialize() -> void:
 		and thrower2.attack_range == 3 and thrower2.max_hp == 60,
 		"飞斧手 60 血 / 射程 3 / 会「飞斧」")
 	var war_ok := 0
+	var blade_ok := 0
 	var thief_ok := false
 	for u in squad.units:
 		if u.display == "哥布林战士" and u.max_hp == 45 and u.atk == 5 and u.spd == 11:
 			war_ok += 1
+		if u.display == "哥布林刀手" and u.max_hp == 60 and u.atk == 8 and u.spd == 10 \
+				and u.skill == "slash":
+			blade_ok += 1
 		if u.display == "哥布林刺客" and u.max_hp == 40 and u.skill == "rend" \
-				and u.dodge == 25:
+				and u.dodge == 15:
 			thief_ok = true
 	_check(war_ok == 2, "两个哥布林战士（45 血 / 攻 5 / 速 11，实际 %d 个）" % war_ok)
-	_check(thief_ok, "哥布林刺客 40 血 / 会撕裂 / 25% 闪避")
+	_check(blade_ok == 2, "两个哥布林刀手（60 血 / 攻 8 / 速 10 / 会劈砍，实际 %d 个）" % blade_ok)
+	_check(thief_ok, "哥布林刺客 40 血 / 会撕裂 / 15% 闪避")
 	var cells_ok := true
 	for i in squad.units.size():
 		for j in range(i + 1, squad.units.size()):
@@ -1243,8 +1698,8 @@ func _initialize() -> void:
 	var pm: Dictionary = prs.party[0]
 	_check(String(pm["promo"]) == "shield" and int(pm["mana_max"]) == 12,
 		"转职盾兵：获得 12 点气")
-	_check(int(prs.member_max_hp(pm)) == 118 and int(prs.member_atk(pm)) == 17,
-		"盾兵 118 血 / 17 攻（Lv.5 再 +20%）")
+	_check(int(prs.member_max_hp(pm)) == 122 and int(prs.member_atk(pm)) == 18,
+		"盾兵 122 血 / 18 攻（Lv.5 复利后再 ×1.2）")
 	_check(prs.member_name(pm) == "盾兵", "显示名变成盾兵")
 	_check(prs.pending_promotion == -1, "转职后不再提示")
 
@@ -1255,17 +1710,21 @@ func _initialize() -> void:
 		{"kind": "goblin", "name": "哥布林", "hp": 40, "atk": 4, "spd": 9})
 	var sm: Battle.UnitData = gpb.units[0]
 	var gob: Battle.UnitData = gpb.units[1]
-	_check(sm.skill == "guard" and sm.mana == 12 and sm.mana_max == 12,
+	_check(sm.skill == "fortify" and sm.mana == 12 and sm.mana_max == 12,
 		"盾兵带 12 点气进场")
 	gpb.begin()
 	sm.cell = Vector2i(10, 12)
 	gob.cell = Vector2i(11, 12)
-	_check(gpb.use_guard(sm, gob), "格挡可以发动")
-	_check(sm.mana == 7 and sm.shield == 12, "耗气 5、获得 12 护盾")
-	_check(gob.hp == 40 - 17, "格挡造成 100%% 伤害（-%d）" % (40 - gob.hp))
+	_check(gpb.use_fortify(sm), "叠甲可以发动")
+	_check(sm.mana == 7 and sm.shield == 12, "耗气 5、获得 12 护盾（17 × 70% ≈ 12）")
+	_check(gob.hp == 40, "叠甲不造成伤害")
 	var shp := sm.hp
 	gpb.perform_attack(gob, sm)
 	_check(sm.hp == shp and sm.shield == 8, "护盾先吃伤害（盾 %d、血 %d）" % [sm.shield, sm.hp])
+	sm.mana = 3
+	_check(not gpb.use_fortify(sm) and sm.shield == 8, "气不够时叠甲放不出来")
+	sm.mana = 12
+	_check(gpb.use_fortify(sm) and sm.shield == 8 + 12, "再叠一次护甲叠加（%d）" % sm.shield)
 
 	var axb := Battle.new()
 	root.add_child(axb)
@@ -1274,14 +1733,28 @@ func _initialize() -> void:
 		{"kind": "wolves", "name": "野狼", "hp": 30, "atk": 5, "spd": 14, "count": 2})
 	var ax: Battle.UnitData = axb.units[0]
 	ax.cell = Vector2i(10, 12)
-	axb.units[1].cell = Vector2i(11, 12)
-	axb.units[2].cell = Vector2i(12, 12)
+	axb.units[1].cell = Vector2i(11, 12)     # 右边
+	axb.units[2].cell = Vector2i(9, 11)      # 左上斜角
 	axb.begin()
-	_check(ax.skill == "cleave", "斧兵会力劈")
-	_check(axb.use_cleave(ax, Vector2i(1, 0)), "力劈可以发动")
-	_check(axb.units[1].hp == 30 - 20 and axb.units[2].hp == 30 - 20,
-		"前方 3 格各吃 120%（20 伤害）")
-	_check(ax.mana == 7, "力劈耗气 5")
+	_check(ax.skill == "whirlwind", "斧兵会旋风斩")
+	_check(axb.use_whirlwind(ax), "旋风斩可以发动")
+	_check(axb.units[1].hp == 30 - 26 and axb.units[2].hp == 30 - 26,
+		"周围八格（含斜角）各吃 150%（17 × 1.5 ≈ 26）")
+	_check(ax.mana == 7, "旋风斩耗气 5")
+	# 两格外的敌人不吃；身边八格没有敌人时不发动、也不耗气
+	ax.mana = 12
+	axb.units[1].hp = 30
+	axb.units[2].hp = 30
+	axb.units[1].cell = Vector2i(11, 12)     # 贴着
+	axb.units[2].cell = Vector2i(12, 12)     # 两格外
+	_check(axb.use_whirlwind(ax) and axb.units[1].hp == 30 - 26 and axb.units[2].hp == 30,
+		"两格外的敌人不吃（贴着的吃 26）")
+	_check(ax.mana == 7, "再放一次再耗 5 气")
+	axb.units[1].cell = Vector2i(2, 2)
+	axb.units[2].cell = Vector2i(3, 2)
+	ax.mana = 12
+	_check(not axb.use_whirlwind(ax) and ax.mana == 12,
+		"身边八格没有敌人时不发动、也不耗气")
 
 	# ---- 事件：遗留的篝火 ----
 	var evs = load("res://scripts/run_state.gd").new()
@@ -1337,21 +1810,29 @@ func _initialize() -> void:
 		and evs.TREASURES.has("ice_gem") and evs.TREASURES.has("bread")
 		and evs.TREASURES.has("cookie") and evs.TREASURES.has("cake")
 		and evs.TREASURES.has("portfolio"), "宝物有二十二件（含冒险日志）")
-	evs.party = [{"job": "swordsman", "hp": 50, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	# 三个职业都在队伍里：22 件宝物才可能全部开出来
+	evs.party = [{"job": "swordsman", "hp": 50, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "archer", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "mage", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0}]
 	evs.treasures = []
 	evs.progress = 0
 	var got1: String = evs.finish_event("chest")
 	_check(not got1.is_empty() and evs.TREASURES.has(got1)
 		and evs.treasures.size() == 1 and evs.progress == 1,
 		"开箱拿到一件宝物并推进")
-	# 剩下的全部开完（当前宝物总数 - 1）
-	var total_items: int = evs.TREASURES.size()
+	# 剩下的全部开完（宝箱池 = 宝物总数 - 黄金系列，黄金系列只能去商店买）
+	var total_items: int = evs.TREASURES.size() - evs.GOLD_TREASURES.size()
 	for k in range(1, total_items):
 		var got_next: String = evs.finish_event("chest")
 		_check(not got_next.is_empty(), "第 %d 只宝箱拿到宝物" % (k + 1))
-	_check(evs.treasures.size() == total_items, "宝物全部拿齐（%d / %d）" %
+	_check(evs.treasures.size() == total_items, "宝箱池全部拿齐（%d / %d）" %
 		[evs.treasures.size(), total_items])
-	_check(evs.finish_event("chest").is_empty(), "宝物拿完后开箱是空箱")
+	var chest_gold := false
+	for gid in evs.GOLD_TREASURES:
+		if evs.treasures.has(String(gid)):
+			chest_gold = true
+	_check(not chest_gold, "宝箱开不出黄金系列（黄金头冠 / 巨斧 / 牙齿 / 箭头）")
+	_check(evs.finish_event("chest").is_empty(), "宝箱池拿完后开箱是空箱")
 	_check(evs.finish_event("chest").is_empty(), "再开一次还是空箱")
 
 	# 铁剑：剑士暴击率 +10%
@@ -1494,7 +1975,7 @@ func _initialize() -> void:
 			"hp_bonus": 0, "mana_max": 12},
 	]
 	irs.party = [
-		{"job": "swordsman", "promo": "shield", "hp": 118, "xp": 0.0, "level": 5,
+		{"job": "swordsman", "promo": "axe", "hp": 118, "xp": 0.0, "level": 5,
 			"hp_bonus": 0, "mana_max": 12},
 		{"job": "archer", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0},
 	]
@@ -1518,12 +1999,12 @@ func _initialize() -> void:
 	gax_e.cell = Vector2i(11, 12)
 	gax_u.mana = 12
 	var atk0 := gax_u.atk_now()
-	_check(gax.use_guard(gax_u, gax_e), "盾兵格挡可以发动")
+	_check(gax.use_whirlwind(gax_u), "斧兵旋风斩可以发动")
 	var atk1 := gax_u.atk_now()
 	_check(atk1 > atk0, "技能伤害后攻击提升（%d → %d）" % [atk0, atk1])
 	gax_u.mana = 12
 	gax_e.hp = 200
-	gax.use_guard(gax_u, gax_e)
+	gax.use_whirlwind(gax_u)
 	_check(gax_u.atk_now() > atk1, "再放一次继续涨（%d → %d）" % [atk1, gax_u.atk_now()])
 	# 普通攻击不涨
 	var atk2 := gax_u.atk_now()
@@ -1531,6 +2012,19 @@ func _initialize() -> void:
 	gax_e.hp = 200
 	gax.perform_attack(gax_u, gax_e)
 	_check(gax_u.atk_now() == atk2, "普通攻击不加攻")
+	# 盾兵的「叠甲」不造成技能伤害，所以不吃黄金巨斧
+	var gax2 := Battle.new()
+	root.add_child(gax2)
+	gax2.setup([{"job": "swordsman", "name": "盾兵", "level": 5, "promo": "shield",
+		"mana_max": 12, "hp": 118, "max_hp": 118, "atk": 17, "spd": 10, "range": 1,
+		"skill_atk_growth": 10}],
+		{"kind": "goblin", "name": "哥布林", "hp": 200, "atk": 4, "spd": 9})
+	gax2.begin()
+	var gax2_u: Battle.UnitData = gax2.units[0]
+	var gax2_atk := gax2_u.atk_now()
+	_check(gax2.use_fortify(gax2_u) and gax2_u.atk_now() == gax2_atk,
+		"盾兵叠甲不造成伤害，不触发黄金巨斧")
+	gax2.queue_free()
 
 	# 长弓：弓手暴击伤害 +30%（1.5 → 1.8）
 	irs.treasures = ["longbow"]
@@ -1868,7 +2362,7 @@ func _initialize() -> void:
 	irs.treasures = ["ring"]
 	irs.party = [
 		{"job": "mage", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0},
-		{"job": "swordsman", "promo": "shield", "hp": 118, "xp": 0.0, "level": 5,
+		{"job": "swordsman", "promo": "axe", "hp": 118, "xp": 0.0, "level": 5,
 			"hp_bonus": 0, "mana_max": 12},
 	]
 	var rg_units: Array = irs.party_units()
@@ -1894,13 +2388,16 @@ func _initialize() -> void:
 	var rg_hp := rg_en.hp
 	rg_b.perform_attack(rg_mg, rg_en)
 	_check(rg_hp - rg_en.hp == 18, "法师法术 15 × 1.2 = 18（实际 %d）" % (rg_hp - rg_en.hp))
-	# 盾兵的技能不再吃戒指
+	# 斧兵的技能不吃戒指
 	rg_sh.cell = Vector2i(9, 12)
 	rg_en.cell = Vector2i(10, 12)
 	rg_sh.mana = 12
 	rg_hp = rg_en.hp
-	_check(rg_b.use_guard(rg_sh, rg_en), "格挡可以发动")
-	_check(rg_hp - rg_en.hp == 17, "盾兵格挡还是 17（不吃戒指，实际 %d）" % (rg_hp - rg_en.hp))
+	var rg_expect := roundi(float(rg_sh.atk_now()) * 1.5)
+	_check(rg_b.use_whirlwind(rg_sh), "旋风斩可以发动")
+	_check(rg_hp - rg_en.hp == rg_expect,
+		"斧兵旋风斩不吃戒指（%d × 150%% = %d，实际 %d）" % [rg_sh.atk_now(), rg_expect,
+			rg_hp - rg_en.hp])
 
 	# 法杖：法师溅射 20% → 35%
 	irs.treasures = ["staff"]
@@ -2027,6 +2524,7 @@ func _initialize() -> void:
 	_check(not evs.LOCKED_TREASURES.has("cookie"), "曲奇已解锁（随商店开放）")
 	var crs := preload("res://scripts/run_state.gd").new()
 	root.add_child(crs)
+	crs.reset(false)   # 无头脚本里 _ready() 不触发，队伍要自己初始化
 	crs.treasures = []
 	var got_cookie := false
 	for k in 40:
@@ -2155,24 +2653,271 @@ func _initialize() -> void:
 	_check(int(grs.START_GOLD) == 100, "开局自带 100 金币（实际 %d）" % int(grs.START_GOLD))
 	grs.queue_free()
 
-	# 商店：随机 6 件、每件 150 金币、不能重复买
+	# BOSS 战：100～120 金币 + 随机一件黄金系列宝物
+	var brs := preload("res://scripts/run_state.gd").new()
+	root.add_child(brs)
+	brs.reset(false)
+	brs.treasures = []
+	brs.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "archer", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	var boss_i: int = brs.NODE_COUNT - 1
+	brs.progress = boss_i
+	_check(brs.is_boss_fight(), "最后一站是 BOSS 站")
+	_check(int(brs.current_node()["xp"]) == int(brs.BOSS_XP) and int(brs.BOSS_XP) == 90,
+		"BOSS 战经验 90（实际 %d）" % int(brs.current_node()["xp"]))
+	var boss_xp_ok := true
+	for k in 30:
+		var bn: Dictionary = {}
+		match k % 3:
+			0:
+				bn = brs._make_node(15, false)   # 确定性模式：哥布林将军
+			1:
+				bn = {"index": 15, "boss": true}
+				brs._make_forest_golem_boss(bn)
+			2:
+				bn = {"index": 15, "boss": true}
+				brs._make_white_tiger_boss(bn)
+		if int(bn["xp"]) != int(brs.BOSS_XP):
+			boss_xp_ok = false
+	_check(boss_xp_ok, "三个 BOSS（将军 / 森林石头人 / 白虎）都是 90 经验")
+	var b_min := 999
+	var b_max := 0
+	var b_bad := false
+	for k in 60:
+		brs.progress = boss_i
+		var bg := brs.roll_battle_gold()
+		b_min = mini(b_min, bg)
+		b_max = maxi(b_max, bg)
+		if bg < 100 or bg > 120:
+			b_bad = true
+	_check(not b_bad and b_min >= 100 and b_max <= 120,
+		"BOSS 战金币 100～120（实际 %d～%d）" % [b_min, b_max])
+	brs.progress = boss_i
+	var brows: Array = brs.preview_loot()
+	_check(brows.size() == 2 and String(brows[0]["kind"]) == "gold"
+		and String(brows[1]["kind"]) == "treasure"
+		and brs.GOLD_TREASURES.has(String(brows[1]["id"])),
+		"BOSS 战清单是金币 + 一件黄金系列宝物两行")
+	_check(brs.treasures.is_empty() and brs.pending_treasure == String(brows[1]["id"]),
+		"BOSS 掉的黄金宝物只列出来，还没入账")
+	brs.claim_battle_treasure()
+	_check(brs.treasures.size() == 1 and brs.GOLD_TREASURES.has(String(brs.treasures[0])),
+		"点了才进宝物栏")
+	brs.treasures = brs.GOLD_TREASURES.duplicate()
+	brs.progress = boss_i
+	_check(brs.roll_battle_treasure() == "" and brs.preview_loot().size() == 1,
+		"四件黄金都有时 BOSS 只掉金币")
+	brs.treasures = []
+	brs.gold = 0
+	brs.progress = boss_i
+	brs.finish_battle(true, [{"index": 0, "hp": 40}, {"index": 1, "hp": 30}])
+	_check(brs.last_gold_gain >= 100 and brs.last_gold_gain <= 120
+		and brs.gold == brs.last_gold_gain and brs.treasures.size() == 1
+		and brs.GOLD_TREASURES.has(String(brs.treasures[0])),
+		"不弹窗时 BOSS 也发 100～120 金币 + 一件黄金宝物（实际 +%d）" % brs.last_gold_gain)
+	# 只掉队伍里有对应职业的：只有剑士时连抽 40 次，出的全是剑士的黄金宝物
+	brs.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	brs.treasures = []
+	var boss_off := false
+	var boss_gold := {}
+	for k in 40:
+		brs.progress = boss_i
+		var d := brs.roll_gold_treasure()
+		if d == "":
+			continue
+		boss_gold[d] = true
+		if String((brs.TREASURES[d] as Dictionary).get("job", "")) != "swordsman":
+			boss_off = true
+	_check(not boss_off and boss_gold.size() == 2,
+		"只有剑士时 BOSS 只掉剑士的黄金宝物（实际 %d 种）" % boss_gold.size())
+	brs.party = [{"job": "mage", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	_check(brs.roll_gold_treasure() == "", "队伍里没有剑士 / 弓手时 BOSS 不掉黄金宝物")
+	brs.queue_free()
+
+	# 战利品清单：金币先摇出来但不入账，点第一行才入账
+	var lrs := preload("res://scripts/run_state.gd").new()
+	root.add_child(lrs)
+	lrs.reset(false)
+	lrs.gold = 0
+	lrs.progress = 0
+	lrs.nodes[0]["xp"] = 0
+	var loot_rows: Array = lrs.preview_loot()
+	_check(loot_rows.size() == 1 and String(loot_rows[0]["kind"]) == "gold",
+		"战利品清单只有金币一行")
+	var loot_gold := int(String(loot_rows[0]["text"]).trim_prefix("+"))
+	_check(loot_gold >= 25 and loot_gold <= 35, "清单里的金币数额在 25～35（实际 %d）" % loot_gold)
+	_check(lrs.gold == 0 and lrs.pending_gold == loot_gold, "只列出战利品，还不入账")
+	# 不点金币行就返回地图 → 拿不到金币
+	lrs.finish_battle(true, [{"index": 0, "hp": 40}], false)
+	_check(lrs.gold == 0 and lrs.last_gold_gain == 0, "不点金币行就返回：拿不到金币")
+	_check(lrs.progress == 1, "不点金币行也照常推进路线")
+	# 点了才入账，且只入一次
+	lrs.progress = 0
+	lrs.preview_loot()
+	var g2 := int(lrs.pending_gold)
+	_check(lrs.claim_battle_gold() == g2 and lrs.gold == g2, "点了金币行才入账（+%d）" % g2)
+	_check(lrs.claim_battle_gold() == 0 and lrs.gold == g2, "同一场不能重复领")
+	lrs.finish_battle(true, [{"index": 0, "hp": 40}], false)
+	_check(lrs.gold == g2 and lrs.last_gold_gain == g2, "结算不再重复加金币")
+	# 清单里只有金币：经验 / 升级不显示（照常在离开战斗时结算）
+	lrs.reset(false)
+	lrs.nodes[0]["xp"] = 12
+	lrs.party[0]["xp"] = 1000.0
+	var rows3: Array = lrs.preview_loot()
+	_check(rows3.size() == 1 and String(rows3[0]["kind"]) == "gold",
+		"有经验有升级时清单也只有金币一行（实际 %d 行）" % rows3.size())
+	_check(lrs.gold == int(lrs.START_GOLD), "列清单不改金币")
+	lrs.queue_free()
+
+	# 精英战：多一件宝物，点那一行才入账
+	var ers := preload("res://scripts/run_state.gd").new()
+	root.add_child(ers)
+	ers.reset(false)
+	ers.gold = 0
+	ers.treasures = []
+	ers.progress = 1
+	ers.nodes[1]["elite"] = true
+	ers.nodes[1]["xp"] = 0
+	var erows: Array = ers.preview_loot()
+	_check(erows.size() == 2 and String(erows[0]["kind"]) == "gold"
+		and String(erows[1]["kind"]) == "treasure", "精英战清单是金币 + 宝物两行")
+	var drop := String(erows[1]["id"])
+	_check(ers.treasures.is_empty() and ers.pending_treasure == drop, "宝物只列出来，还没入账")
+	ers.finish_battle(true, [{"index": 0, "hp": 40}], false)
+	_check(ers.treasures.is_empty(), "不点宝物行就返回：拿不到宝物")
+	# 点了才入账，且只入一次
+	ers.progress = 1
+	ers.preview_loot()
+	var drop2 := String(ers.pending_treasure)
+	_check(ers.claim_battle_treasure() == drop2 and ers.treasures.has(drop2),
+		"点了宝物行才入账（%s）" % drop2)
+	_check(ers.claim_battle_treasure() == "" and ers.treasures.size() == 1, "同一场不能重复领宝物")
+	ers.finish_battle(true, [{"index": 0, "hp": 40}], false)
+	_check(ers.treasures.size() == 1, "结算不再重复给宝物")
+	# 普通战不掉宝物；宝物全拿完时精英也不掉
+	ers.progress = 0
+	ers.nodes[0]["xp"] = 0
+	_check(ers.preview_loot().size() == 1, "普通战清单只有金币一行")
+	ers.treasures = ers.TREASURES.keys()
+	ers.progress = 1
+	_check(ers.preview_loot().size() == 1, "宝物全拿完时精英也不掉")
+	# 只掉还没拥有、且队伍里有对应职业的宝物：只有剑士时连抽 40 次，出的全是剑士 / 通用宝物
+	ers.treasures = []
+	var seen := {}
+	var dup := false
+	var off_class := false
+	for k in 40:
+		ers.preview_loot()
+		var d := String(ers.pending_treasure)
+		if d == "":
+			continue
+		if seen.has(d):
+			dup = true
+		seen[d] = true
+		var dj := String((ers.TREASURES[d] as Dictionary).get("job", ""))
+		if dj != "" and dj != "swordsman":
+			off_class = true
+		ers.treasures.append(d)
+	# 剑士 + 通用宝物，再扣掉只在商店卖的黄金系列
+	var want1 := 0
+	for tid1 in ers.TREASURES:
+		var tj1 := String((ers.TREASURES[tid1] as Dictionary).get("job", ""))
+		if (tj1 == "" or tj1 == "swordsman") and not ers.GOLD_TREASURES.has(String(tid1)):
+			want1 += 1
+	_check(not dup and not off_class and seen.size() == want1,
+		"只有剑士时掉落全是剑士 / 通用宝物（%d 件里出了 %d 件）" % [want1, seen.size()])
+	# 招齐三个职业以后，弓手 / 法师宝物才会出现，22 件都可能掉
+	ers.recruit("archer")
+	ers.recruit("mage")
+	ers.progress = 1
+	ers.treasures = []
+	var seen3 := {}
+	for k in 60:
+		ers.preview_loot()
+		var d3 := String(ers.pending_treasure)
+		if d3 == "":
+			continue
+		seen3[d3] = true
+		ers.treasures.append(d3)
+	_check(seen3.size() == ers.TREASURES.size() - ers.GOLD_TREASURES.size(),
+		"三职业齐全时除黄金系列外的 %d 件都可能掉落（实际 %d）" % [
+			ers.TREASURES.size() - ers.GOLD_TREASURES.size(), seen3.size()])
+	# 宝箱也按队伍职业过滤：只有剑士时只开出剑士 / 通用宝物，开完就是空箱
+	ers.party = ers.party.slice(0, 1)
+	ers.treasures = []
+	var chest_seen := {}
+	var chest_off := false
+	for k in 30:
+		var c := String(ers.open_chest())
+		if c == "":
+			continue
+		chest_seen[c] = true
+		var cj := String((ers.TREASURES[c] as Dictionary).get("job", ""))
+		if cj != "" and cj != "swordsman":
+			chest_off = true
+	_check(not chest_off and chest_seen.size() == want1,
+		"宝箱也按队伍过滤：只有剑士时只开出剑士 / 通用宝物（%d 件）" % chest_seen.size())
+	_check(ers.open_chest() == "", "能开的都开完后宝箱是空的")
+	# 没弹窗的结算路径：精英胜利直接掉落一件，普通战不掉
+	var alrs := preload("res://scripts/run_state.gd").new()
+	root.add_child(alrs)
+	alrs.reset(false)
+	alrs.treasures = []
+	alrs.progress = 1
+	alrs.nodes[1]["elite"] = true
+	alrs.nodes[1]["xp"] = 0
+	alrs.finish_battle(true, [{"index": 0, "hp": 40}])
+	_check(alrs.treasures.size() == 1, "没弹窗时精英胜利直接掉落一件（实际 %d）" % alrs.treasures.size())
+	alrs.progress = 0
+	alrs.nodes[0]["xp"] = 0
+	alrs.finish_battle(true, [{"index": 0, "hp": 40}])
+	_check(alrs.treasures.size() == 1, "没弹窗时普通战也不掉宝物")
+	alrs.queue_free()
+	ers.queue_free()
+
+	# 商店：两行 4 列——第一行 4 格道具（随机、可能重复）、第二行 4 件宝物；宝物 120 金币、不能重复买
 	var shs := preload("res://scripts/run_state.gd").new()
 	root.add_child(shs)
 	shs.reset(false)
 	shs.treasures = []
 	shs.gold = 1000
 	shs.roll_shop()
-	_check(shs.shop_stock.size() == 6, "商店摆 6 件（实际 %d）" % shs.shop_stock.size())
+	_check(shs.shop_stock.size() == 4 and shs.shop_items.size() == 4,
+		"商店摆两行：第一行 %d 格道具、第二行 %d 件宝物" % [shs.shop_items.size(), shs.shop_stock.size()])
 	_check(int(shs.SHOP_PRICE) == 120, "每件 120 金币（实际 %d）" % int(shs.SHOP_PRICE))
 	var uniq := {}
 	for id in shs.shop_stock:
 		uniq[String(id)] = true
 		_check(not String(id) == "cookie" or true, "")
-	_check(uniq.size() == 6, "6 件互不重复")
+	_check(uniq.size() == 4, "4 件宝物互不重复")
 	var first := String(shs.shop_stock[0])
+	var first_price := shs.shop_price(first)
 	var gold_before: int = shs.gold
 	_check(shs.shop_buy(first), "可以买下第一件")
-	_check(shs.gold == gold_before - 120, "买完扣 120 金币（%d → %d）" % [gold_before, shs.gold])
+	_check(shs.gold == gold_before - first_price,
+		"买完扣 %d 金币（%d → %d）" % [first_price, gold_before, shs.gold])
+	# 黄金系列：只在商店卖，售价 210
+	_check(int(shs.GOLD_SHOP_PRICE) == 210 and shs.shop_price("gold_crown") == 210
+		and shs.shop_price("gold_axe") == 210 and shs.shop_price("gold_tooth") == 210
+		and shs.shop_price("gold_arrowhead") == 210 and shs.shop_price("iron_sword") == 120,
+		"黄金系列 210 金币、其余 120 金币")
+	_check(not shs._treasure_pool().has("gold_crown") and not shs._treasure_pool().has("gold_axe")
+		and not shs._treasure_pool().has("gold_tooth")
+		and not shs._treasure_pool().has("gold_arrowhead"),
+		"宝箱 / 精英掉落的池子里没有黄金系列")
+	var gsh := preload("res://scripts/run_state.gd").new()
+	root.add_child(gsh)
+	gsh.reset(false)
+	gsh.treasures = []
+	gsh.party = [{"job": "swordsman", "hp": 50, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	gsh.shop_stock = ["gold_crown"]
+	gsh.shop_bought = []
+	gsh.gold = 209
+	_check(not gsh.shop_buy("gold_crown") and gsh.gold == 209, "黄金头冠 209 金币买不了")
+	gsh.gold = 210
+	_check(gsh.shop_buy("gold_crown") and gsh.gold == 0 and gsh.has_treasure("gold_crown"),
+		"黄金头冠 210 金币买下（210 → %d）" % gsh.gold)
+	gsh.queue_free()
 	_check(shs.has_treasure(first), "买到的宝物进背包")
 	_check(not shs.shop_buy(first), "同一件不能买第二次")
 	shs.shop_bought.clear()
@@ -2186,6 +2931,96 @@ func _initialize() -> void:
 	cheap.roll_shop()
 	_check(not cheap.shop_buy(String(cheap.shop_stock[0])), "金币不足买不了")
 	_check(cheap.gold == 100, "买失败不扣钱")
+
+	# 道具（小血瓶 / 大血瓶 / 小蓝瓶 / 大气瓶）：第一行 4 格随机摆（可能重复）、每样每家店只能买 1 次、买下存进背包（不进宝物栏）
+	var pot := preload("res://scripts/run_state.gd").new()
+	root.add_child(pot)
+	pot.reset(false)
+	pot.gold = 100
+	pot.roll_shop()
+	var hp_id := "small_potion"
+	var bp_id := "big_potion"
+	var mp_id := "small_mana_potion"
+	var bm_id := "big_mana_potion"
+	_check(pot.is_item(hp_id) and pot.is_item(bp_id) and pot.is_item(mp_id)
+		and pot.is_item(bm_id) and pot.ITEM_IDS.size() == 4,
+		"道具一共四种：小血瓶、大血瓶、小蓝瓶和大气瓶")
+	_check(pot.shop_price(hp_id) == 25 and pot.shop_price(bp_id) == 50
+		and pot.shop_price(mp_id) == 15 and pot.shop_price(bm_id) == 30,
+		"小血瓶 25 / 大血瓶 50 / 小蓝瓶 15 / 大气瓶 30 金币（实际 %d / %d / %d / %d）" % [
+			pot.shop_price(hp_id), pot.shop_price(bp_id), pot.shop_price(mp_id),
+			pot.shop_price(bm_id)])
+	var items_ok := true
+	for iid in pot.shop_items:
+		if not pot.ITEM_IDS.has(String(iid)):
+			items_ok = false
+	_check(items_ok and pot.shop_items.size() == 4, "第一行 4 格只摆道具，不混宝物")
+	_check(not pot.shop_stock.has(hp_id) and not pot.shop_stock.has(bp_id)
+		and not pot.shop_stock.has(mp_id) and not pot.shop_stock.has(bm_id),
+		"第二行只摆宝物，不混道具")
+	# 随机上架：多摇几次，第一行应该既出现过重复格，四种道具也都上过架
+	var saw_dup := false
+	var seen_items := {}
+	for k in 40:
+		pot.roll_shop()
+		var shelf_kinds := {}
+		for iid2 in pot.shop_items:
+			shelf_kinds[String(iid2)] = true
+			seen_items[String(iid2)] = true
+		if shelf_kinds.size() < pot.shop_items.size():
+			saw_dup = true
+	_check(saw_dup, "第一行随机摆：同一样可能占好几格")
+	_check(seen_items.size() == 4, "四种道具都会上架（见过 %d 种）" % seen_items.size())
+	# 固定货架再测购买规则
+	pot.roll_shop()
+	pot.shop_items = [hp_id, hp_id, mp_id, hp_id]
+	pot.gold = 100
+	_check(pot.shop_buy(hp_id) and pot.item_count(hp_id) == 1 and pot.gold == 75,
+		"买下小血瓶：金币 100 → %d、背包 %d 瓶" % [pot.gold, pot.item_count(hp_id)])
+	_check(not pot.shop_buy(hp_id) and pot.item_count(hp_id) == 1 and pot.gold == 75,
+		"同一家店同一样只能买 1 次：另外两格小血瓶也买不了")
+	_check(pot.shop_buy(mp_id) and pot.item_count(mp_id) == 1 and pot.gold == 60,
+		"同一家店还能再买小蓝瓶：金币 75 → %d、背包 %d 瓶" % [pot.gold, pot.item_count(mp_id)])
+	_check(not pot.treasures.has(hp_id) and not pot.treasures.has(mp_id), "道具不进宝物栏")
+	pot.shop_items_bought = []
+	pot.shop_items = [hp_id, hp_id, hp_id, hp_id]
+	_check(not pot.shop_buy(mp_id) and pot.item_count(mp_id) == 1 and pot.gold == 60,
+		"这一家没上架的道具买不了")
+	pot.roll_shop()
+	pot.shop_items = [mp_id, hp_id, mp_id, hp_id]
+	_check(pot.shop_buy(mp_id) and pot.item_count(mp_id) == 2 and pot.gold == 45,
+		"换一家商店可以再买一瓶小蓝瓶（共 %d 瓶）" % pot.item_count(mp_id))
+	pot.gold = 14
+	pot.roll_shop()
+	pot.shop_items = [mp_id, hp_id, mp_id, hp_id]
+	_check(not pot.shop_buy(mp_id) and pot.gold == 14 and pot.item_count(mp_id) == 2,
+		"金币不足买不了小蓝瓶")
+	_check(pot.consume_item(hp_id) and pot.item_count(hp_id) == 0, "用掉一瓶小血瓶后背包空了")
+	_check(not pot.consume_item(hp_id), "空背包不能再用")
+	_check(pot.item_count(mp_id) == 2, "小蓝瓶没受影响（%d 瓶）" % pot.item_count(mp_id))
+	# 大血瓶：50 金币、回复 50% 生命上限、同样每家店只能买 1 次
+	var bp_info: Dictionary = pot.ITEMS[bp_id]
+	_check(String(bp_info.get("effect", "")) == "heal_hp" and float(bp_info.get("ratio", 0.0)) == 0.5,
+		"大血瓶回复 50% 生命上限")
+	pot.roll_shop()
+	pot.shop_items = [bp_id, bp_id, hp_id, bp_id]
+	pot.gold = 100
+	_check(pot.shop_buy(bp_id) and pot.item_count(bp_id) == 1 and pot.gold == 50,
+		"买下大血瓶：金币 100 → %d、背包 %d 瓶" % [pot.gold, pot.item_count(bp_id)])
+	_check(not pot.shop_buy(bp_id) and pot.item_count(bp_id) == 1 and pot.gold == 50,
+		"大血瓶同一家店也只能买 1 瓶")
+	# 大气瓶：30 金币、回复 100% 的气、同样每家店只能买 1 次
+	var bm_info: Dictionary = pot.ITEMS[bm_id]
+	_check(String(bm_info.get("effect", "")) == "heal_mana" and float(bm_info.get("ratio", 0.0)) == 1.0,
+		"大气瓶回复 100% 的气")
+	pot.roll_shop()
+	pot.shop_items = [bm_id, bm_id, hp_id, bm_id]
+	pot.gold = 100
+	_check(pot.shop_buy(bm_id) and pot.item_count(bm_id) == 1 and pot.gold == 70,
+		"买下大气瓶：金币 100 → %d、背包 %d 瓶" % [pot.gold, pot.item_count(bm_id)])
+	_check(not pot.shop_buy(bm_id) and pot.item_count(bm_id) == 1 and pot.gold == 70,
+		"大气瓶同一家店也只能买 1 瓶")
+	pot.queue_free()
 	# 已拥有的宝物不会再摆出来
 	cheap.gold = 1000
 	cheap.treasures = [String(cheap.shop_stock[0])]
@@ -2209,6 +3044,42 @@ func _initialize() -> void:
 		int(shs.party[0]["hp"]))
 	shs.queue_free()
 	cheap.queue_free()
+
+	# 商店：只摆队伍里有的职业的宝物 + 通用宝物
+	var srs := preload("res://scripts/run_state.gd").new()
+	root.add_child(srs)
+	srs.reset(false)
+	srs.treasures = []
+	var shop_off := false
+	for k in 20:
+		srs.roll_shop()
+		for id in srs.shop_stock:
+			var sj := String((srs.TREASURES[String(id)] as Dictionary).get("job", ""))
+			if sj != "" and sj != "swordsman":
+				shop_off = true
+	_check(not shop_off and srs.shop_stock.size() == 4,
+		"只有剑士时商店只摆剑士 / 通用宝物（%d 件）" % srs.shop_stock.size())
+	srs.recruit("archer")
+	srs.treasures = []
+	var saw_archer := false
+	var saw_mage := false
+	for k in 40:
+		srs.roll_shop()
+		for id in srs.shop_stock:
+			var sj2 := String((srs.TREASURES[String(id)] as Dictionary).get("job", ""))
+			if sj2 == "archer":
+				saw_archer = true
+			elif sj2 == "mage":
+				saw_mage = true
+	_check(saw_archer and not saw_mage, "有剑士和弓手时商店会出弓手宝物、不会出法师宝物")
+	var saw_gold := false
+	for k in 40:
+		srs.roll_shop()
+		for id in srs.shop_stock:
+			if srs.GOLD_TREASURES.has(String(id)):
+				saw_gold = true
+	_check(saw_gold, "黄金系列会出现在商店里")
+	srs.queue_free()
 
 	cp_sw.vulnerable = 2
 	_check(cp_b.incoming(10, cp_sw) == 11, "易伤 + 胸甲：10 → 12 → 11（实际 %d）" % cp_b.incoming(10, cp_sw))
@@ -2244,6 +3115,79 @@ func _initialize() -> void:
 	_check(int(jrs.party[0]["level"]) == 2 and int(jrs.party[1]["level"]) == 2,
 		"25 经验让 1 级队员升到 2 级")
 	jrs.queue_free()
+
+	# ---- 事件：荆棘金币 ----
+	var trs = load("res://scripts/run_state.gd").new()
+	root.add_child(trs)
+	var thorn_node: Dictionary = {}
+	for s in range(120):
+		trs.reset(true)
+		for n in trs.nodes:
+			if String(n["type"]) == "event" and String(n.get("kind", "")) == "thorns":
+				thorn_node = n
+				break
+		if not thorn_node.is_empty():
+			break
+	_check(not thorn_node.is_empty() and String(thorn_node.get("kind", "")) == "thorns"
+		and String(thorn_node["name"]) == "?",
+		"事件里可能是荆棘金币，地图上只显示「?」（第 %d 站）" % int(thorn_node.get("index", -1)))
+	trs.party = [
+		{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "mage", "hp": 6, "xp": 0.0, "level": 1, "hp_bonus": 0},
+	]
+	trs.pending_promotion = -1
+	trs.gold = 100
+	trs.progress = 0
+	trs.finish_event("thorns")
+	_check(int(trs.party[0]["hp"]) == 60 and int(trs.party[1]["hp"]) == 1,
+		"荆棘金币：全队各 -10 血、最低留 1 血（实际 %d / %d）" % [
+			int(trs.party[0]["hp"]), int(trs.party[1]["hp"])])
+	_check(trs.gold == 210 and trs.progress == 1,
+		"荆棘金币：+110 金币并推进（实际 %d 金币）" % trs.gold)
+	trs.gold = 100
+	trs.progress = 3
+	trs.finish_event("leave")
+	_check(trs.gold == 100 and trs.progress == 4 and int(trs.party[0]["hp"]) == 60,
+		"离开：血量和金币都不变，只推进")
+	trs.queue_free()
+
+	# ---- 事件：路过的牧师 ----
+	var hrs = load("res://scripts/run_state.gd").new()
+	root.add_child(hrs)
+	var priest_node: Dictionary = {}
+	for s in range(200):
+		hrs.reset(true)
+		for n in hrs.nodes:
+			if String(n["type"]) == "event" and String(n.get("kind", "")) == "priest":
+				priest_node = n
+				break
+		if not priest_node.is_empty():
+			break
+	_check(not priest_node.is_empty() and String(priest_node.get("kind", "")) == "priest"
+		and String(priest_node["name"]) == "?",
+		"事件里可能是路过的牧师，地图上只显示「?」（第 %d 站）" % int(priest_node.get("index", -1)))
+	hrs.party = [
+		{"job": "swordsman", "hp": 20, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "mage", "hp": 1, "xp": 0.0, "level": 1, "hp_bonus": 0},
+	]
+	hrs.pending_promotion = -1
+	hrs.gold = 49
+	hrs.progress = 0
+	hrs.finish_event("priest")
+	_check(hrs.gold == 49 and hrs.progress == 0 and int(hrs.party[0]["hp"]) == 20,
+		"牧师：金币不够（49）时付不了，也不推进")
+	hrs.gold = 50
+	hrs.finish_event("priest")
+	_check(hrs.gold == 0 and hrs.progress == 1 and int(hrs.party[0]["hp"]) == 55
+		and int(hrs.party[1]["hp"]) == 21,
+		"牧师：付 50 金币，全队各回 50%% 上限（20 → 55、1 → 21）并推进（实际 %d / %d）" % [
+			int(hrs.party[0]["hp"]), int(hrs.party[1]["hp"])])
+	hrs.gold = 100
+	hrs.progress = 3
+	hrs.finish_event("leave")
+	_check(hrs.gold == 100 and hrs.progress == 4 and int(hrs.party[0]["hp"]) == 55,
+		"牧师：离开不花钱、不回血，只推进")
+	hrs.queue_free()
 
 	# ---- 远射 = 必定暴击 ----
 	var lc := Battle.new()
@@ -2333,6 +3277,10 @@ func _initialize() -> void:
 	_check(sc.current_screen() == "journal", "日志事件的分流是 journal")
 	sc.nodes[3]["kind"] = "campfire"
 	_check(sc.current_screen() == "campfire", "篝火事件的分流是 campfire")
+	sc.nodes[3]["kind"] = "thorns"
+	_check(sc.current_screen() == "thorns", "荆棘金币事件的分流是 thorns")
+	sc.nodes[3]["kind"] = "priest"
+	_check(sc.current_screen() == "priest", "牧师事件的分流是 priest")
 	sc.nodes[3]["type"] = "tavern"
 	_check(sc.current_screen() == "tavern", "酒馆的分流是 tavern")
 	sc.nodes[3]["type"] = "battle"
@@ -2361,6 +3309,7 @@ func _initialize() -> void:
 	var out_band_battles := 0
 	var band_shop := 0
 	var st2_shop := 0
+	var st2_elite := 0
 	var n_shop := 0
 	var st15_shop := 0
 	for s in range(600):
@@ -2379,6 +3328,7 @@ func _initialize() -> void:
 			# 一级普通战斗：第 1～4 站（索引 0～3）
 			if idx < int(rs.TIER1_STATIONS):
 				if bool(n.get("elite", false)):
+					st2_elite += 1
 					continue
 				if String(n["type"]) == "battle":
 					tier1_battles += 1
@@ -2446,6 +3396,10 @@ func _initialize() -> void:
 	_check(st2_battle > 0 and st2_event > 0 and st2_chest > 0,
 		"第 2～4 站三种都会出现（战斗 %d / 事件 %d / 宝箱 %d）" % [
 			st2_battle, st2_event, st2_chest])
+	var st2_total := st2_battle + st2_event + st2_chest + st2_shop + st2_elite
+	var st2_chest_ratio := float(st2_chest) / float(st2_total)
+	_check(absf(st2_chest_ratio - 0.15) < 0.05,
+		"第 2～4 站宝箱约 15%%（实际 %.0f%%）" % (st2_chest_ratio * 100.0))
 	_check(band_battle > 0 and band_event > 0 and band_chest > 0 and band_shop > 0,
 		"第 6～9 站四种都会出现（战斗 %d / 事件 %d / 宝箱 %d / 商店 %d）" % [
 			band_battle, band_event, band_chest, band_shop])
@@ -2454,6 +3408,11 @@ func _initialize() -> void:
 	_check(band_battle > band_total / 8 and band_battle < band_total / 2
 		and band_event > 0 and band_chest > 0,
 		"第 6～9 站战斗 / 事件 / 宝箱都会出现（战斗 %d，共 %d）" % [band_battle, band_total])
+	var band_chest_ratio := float(band_chest) / float(band_total)
+	var band_shop_ratio := float(band_shop) / float(band_total)
+	_check(absf(band_chest_ratio - 0.15) < 0.05 and absf(band_shop_ratio - 0.15) < 0.05,
+		"第 6～9 站宝箱 / 商店各约 15%%（宝箱 %.0f%% / 商店 %.0f%%）" % [
+			band_chest_ratio * 100.0, band_shop_ratio * 100.0])
 	_check(st15_shop == 600, "第 15 站固定是商店（%d / 600）" % st15_shop)
 	_check(int(rs.SHOP_STATION) == 14, "商店固定在第 15 站（索引 %d）" % int(rs.SHOP_STATION))
 	_check(out_band_battles == 0,
@@ -2466,6 +3425,36 @@ func _initialize() -> void:
 			wolf_nodes, recruit_nodes, boar_nodes])
 	_check(late_battles > 0 and late_goblins == late_battles,
 		"第 6～9 站抽到的普通战斗都是二级（%d / %d）" % [late_goblins, late_battles])
+
+	# ---- 分叉：第 8 站起上下两条路，分叉时选一次并锁定 ----
+	var frs = load("res://scripts/run_state.gd").new()
+	root.add_child(frs)
+	frs.reset(false)
+	_check(frs.nodes_alt.size() == 16, "下路也有 16 个站点")
+	frs.nodes[3]["name"] = "共用站"
+	frs.nodes[10]["name"] = "上路第 11 站"
+	_check(String(frs.nodes_alt[3]["name"]) == "共用站", "分叉前（第 1～7 站）两条路是同一份节点")
+	_check(String(frs.nodes_alt[10]["name"]) != "上路第 11 站", "分叉后（第 8 站起）两条路各自生成")
+	_check(String(frs.nodes_alt[4]["type"]) == "tavern" and String(frs.nodes_alt[9]["type"]) == "tavern"
+		and String(frs.nodes_alt[14]["type"]) == "shop" and bool(frs.nodes_alt[15]["boss"]),
+		"下路的固定站：第 5 / 10 站酒馆、第 15 站商店、第 16 站 BOSS")
+	frs.progress = int(frs.FORK_FROM)
+	_check(frs.at_fork() and frs.lane < 0, "走到第 8 站：站在分叉口，两条路都还没选")
+	frs.nodes_alt[int(frs.FORK_FROM)]["name"] = "下路第 8 站"
+	frs.choose_lane(frs.LANE_DOWN)
+	_check(frs.lane == frs.LANE_DOWN and not frs.at_fork(), "选了下路：锁定")
+	frs.choose_lane(frs.LANE_UP)
+	_check(frs.lane == frs.LANE_DOWN, "锁定之后再选另一条路无效")
+	_check(String(frs.current_node()["name"]) == "下路第 8 站", "锁定后当前站走的是下路")
+	frs.reset(true)
+	_check(frs.lane < 0, "重开远征后回到没选路的状态")
+	var fork_diff := 0
+	for s in range(200):
+		frs.reset(true)
+		if _fork_face_of(frs.nodes) != _fork_face_of(frs.nodes_alt):
+			fork_diff += 1
+	_check(fork_diff == 200, "分叉口两站内容不同（%d / 200）" % fork_diff)
+	frs.queue_free()
 
 	# ---- 整场远征：只休息不招募（固定哥布林路线，可复现） ----
 	rs.reset(false)
@@ -2590,6 +3579,11 @@ func _step_toward(battle: Battle, unit: Battle.UnitData, foe: Battle.UnitData) -
 			best_manh = mh
 			best = c
 	return best
+
+
+func _fork_face_of(lane_nodes: Array) -> String:
+	var n: Dictionary = lane_nodes[7]
+	return String(n["type"]) + ("+" if bool(n.get("elite", false)) else "")
 
 
 func _check(ok: bool, msg: String) -> void:

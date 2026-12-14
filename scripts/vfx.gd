@@ -1,7 +1,7 @@
 class_name Vfx
 extends Node2D
-## PVFX Foundry 特效播放器：读 grid 排布的 sprite-sheet，按帧矩形播放一次就自毁。
-## 素材：D:\gameMaker\特效（PVFX Foundry 1.2），只拷了用到的几张。
+## 特效播放器：读 grid 排布的 sprite-sheet，按帧矩形播放一次就自毁。
+## 素材：D:\gameMaker\特效\超级奇幻特效包（Super Pixel Effects Gigapack）的 spritesheet，只拷了用到的几张。
 
 static var _cache: Dictionary = {}
 
