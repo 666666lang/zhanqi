@@ -201,6 +201,14 @@ const SKELETON_ATK := 10
 const SKELETON_SPD := 10
 const SKELETON_MOVE := 3
 const SKELETON_COUNT := 3
+# 四级普通战斗的第二种阵容：1 只骷髅战士 + 2 只骷髅弓箭手
+const SKELETON_ARCHER_HP := 70
+const SKELETON_ARCHER_ATK := 16
+const SKELETON_ARCHER_SPD := 9
+const SKELETON_ARCHER_MOVE := 3
+const SKELETON_ARCHER_RANGE := 4
+const SKELETON_ARCHER_DODGE := 10
+const SKELETON_ARCHER_COUNT := 2
 
 # 事件（篝火 / 冒险者日志 / 荆棘金币）
 const CAMPFIRE_HEAL := 0.3    # 取暖：全队回复 30% 生命上限
@@ -837,19 +845,43 @@ func _make_wolf_elite(node: Dictionary) -> void:
 
 
 ## 三级普通战斗（第 11～14 站）：一个哥布林狂战士 + 两个哥布林新兵。
-## 四级普通战斗（第二关第 1～5 站）：三只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）。
+## 四级普通战斗（第二关）：两种阵容各 1/2
+##   A 三只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）
+##   B 一只骷髅战士 + 两只骷髅弓箭手（70 血 / 攻 16 / 速 9 / 移 3 / 射 4 / 闪避 10%）
 func _make_tier4(node: Dictionary) -> void:
 	node["type"] = "battle"
-	node["kind"] = "skeletons"
-	node["name"] = "骷髅战士"
-	node["hp"] = SKELETON_HP
-	node["atk"] = SKELETON_ATK
-	node["spd"] = SKELETON_SPD
-	node["count"] = SKELETON_COUNT
-	node["move"] = SKELETON_MOVE
-	node["range"] = 1
 	node["xp"] = TIER4_XP
-	node.erase("units")
+	match randi() % 2:
+		0:
+			node["kind"] = "skeletons"
+			node["name"] = "骷髅战士"
+			node["hp"] = SKELETON_HP
+			node["atk"] = SKELETON_ATK
+			node["spd"] = SKELETON_SPD
+			node["count"] = SKELETON_COUNT
+			node["move"] = SKELETON_MOVE
+			node["range"] = 1
+			node.erase("units")
+		_:
+			node["kind"] = "skeletons"
+			node["name"] = "骷髅弓队"
+			node["hp"] = SKELETON_HP
+			node["atk"] = SKELETON_ATK
+			node["spd"] = SKELETON_SPD
+			node["count"] = 3
+			node["move"] = SKELETON_MOVE
+			node["range"] = 1
+			node["units"] = [
+				{"kind": "skeleton", "name": "骷髅战士", "hp": SKELETON_HP,
+					"atk": SKELETON_ATK, "spd": SKELETON_SPD, "range": 1,
+					"move": SKELETON_MOVE, "count": 1, "cell": [22, 12]},
+				{"kind": "skeleton_archer", "name": "骷髅弓箭手",
+					"hp": SKELETON_ARCHER_HP, "atk": SKELETON_ARCHER_ATK,
+					"spd": SKELETON_ARCHER_SPD, "range": SKELETON_ARCHER_RANGE,
+					"move": SKELETON_ARCHER_MOVE, "dodge": SKELETON_ARCHER_DODGE,
+					"count": SKELETON_ARCHER_COUNT,
+					"cells": [[24, 10], [24, 14]]},
+			]
 
 
 func _make_tier3(node: Dictionary) -> void:

@@ -40,6 +40,10 @@ const MINI := {
 	"white_tiger": {"file": "white_tiger", "fw": 48, "fh": 32, "scale": 5.4,
 		"idle": [0, 4], "walk": [1, 6], "attack": [3, 8], "skill": [4, 11],
 		"hurt": [5, 2], "death": [6, 6]},
+	# 骷髅弓箭手（四级普通战斗）：源素材 Minifolks 不死族 Without Outline/MiniSkeletonArcher.png
+	# 10×7 格各 32px：待机 0 行 4 帧、行走 1 行 6 帧、攻击（放箭）3 行 10 帧、受击 5 行 3 帧、倒地 6 行 6 帧
+	"skeleton_archer": {"file": "skeleton_archer", "idle": [0, 4], "walk": [1, 6],
+		"attack": [3, 10], "hurt": [5, 3], "death": [6, 6]},
 	# 骷髅战士（四级普通战斗）：源素材 Minifolks 不死族 Without Outline/MiniSkeleton.png
 	# 6×6 格各 32px：待机 0 行 4 帧、行走 1 行 6 帧、攻击 3 行 5 帧、受击 4 行 4 帧、倒地 5 行 6 帧
 	"skeleton": {"file": "skeleton", "idle": [0, 4], "walk": [1, 6], "attack": [3, 5],

@@ -621,34 +621,65 @@ func _initialize() -> void:
 	_check(t4tiers_ok, "第二关第 1～5 站是四级普通战斗")
 	t4rs.chapter = 1
 	_check(t4rs.battle_tier(0) == 1, "第一关第 1 站仍是一级战斗")
-	var t4node: Dictionary = {"index": 0}
-	t4rs._make_tier4(t4node)
-	_check(String(t4node["kind"]) == "skeletons" and int(t4node["count"]) == 3
-		and int(t4node["hp"]) == 100 and int(t4node["atk"]) == 10
-		and int(t4node["spd"]) == 10 and int(t4node["move"]) == 3
-		and int(t4node["range"]) == 1,
-		"四级战斗配置：3 只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）")
-	var t4b := Battle.new()
-	root.add_child(t4b)
-	t4b.setup([{"job": "swordsman", "name": "剑士", "hp": 300, "max_hp": 300, "atk": 10,
-		"spd": 10, "range": 1}], t4node)
-	var skels: Array = []
-	for u in t4b.units:
-		if u.kind == "skeleton":
-			skels.append(u)
-	var t4units_ok := skels.size() == 3 and t4b.units.size() == 4
-	for u in skels:
-		if u.max_hp != 100 or u.atk != 10 or u.spd != 10 or u.move_range != 3 \
-				or u.attack_range != 1 or u.display != "骷髅战士":
-			t4units_ok = false
-	_check(t4units_ok, "四级战斗是 1 剑士 + 3 只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）")
-	_check(ResourceLoader.exists("res://assets/mini/skeleton.png"), "骷髅战士动画表存在")
-	var sk_ok := true
-	for i2 in skels.size():
-		for j2 in range(i2 + 1, skels.size()):
-			if skels[i2].cell == skels[j2].cell:
-				sk_ok = false
-	_check(sk_ok, "三只骷髅站在不同格子上")
+	# 四级两种阵容：A 三只骷髅战士 / B 一只骷髅战士 + 两只骷髅弓箭手
+	var t4a_seen := false
+	var t4b_seen := false
+	var t4a_ok := true
+	var t4b_ok := true
+	var t4_cells_ok := true
+	for t4try in 40:
+		var t4node: Dictionary = {"index": 0}
+		t4rs._make_tier4(t4node)
+		if String(t4node["kind"]) != "skeletons" or int(t4node["xp"]) != int(t4rs.TIER4_XP):
+			t4a_ok = false
+		var twb := Battle.new()
+		root.add_child(twb)
+		twb.setup([{"job": "swordsman", "name": "剑士", "hp": 300, "max_hp": 300,
+			"atk": 10, "spd": 10, "range": 1}], t4node)
+		var cells := {}
+		if t4node.has("units"):
+			t4b_seen = true
+			var skc := 0
+			var arc := 0
+			for u in twb.units:
+				if u.team != 1:
+					continue
+				if u.kind == "skeleton" and u.max_hp == 100 and u.atk == 10 \
+						and u.spd == 10 and u.move_range == 3 and u.attack_range == 1:
+					skc += 1
+				elif u.kind == "skeleton_archer" and u.max_hp == 70 and u.atk == 16 \
+						and u.spd == 9 and u.move_range == 3 and u.attack_range == 4 \
+						and u.dodge == 10 and u.display == "骷髅弓箭手":
+					arc += 1
+				else:
+					t4b_ok = false
+			if skc != 1 or arc != 2 or twb.units.size() != 4:
+				t4b_ok = false
+		else:
+			t4a_seen = true
+			if int(t4node["count"]) != 3 or int(t4node["hp"]) != 100 \
+					or int(t4node["atk"]) != 10 or int(t4node["spd"]) != 10 \
+					or int(t4node["move"]) != 3 or int(t4node["range"]) != 1:
+				t4a_ok = false
+			if twb.units.size() != 4:
+				t4a_ok = false
+			for u in twb.units:
+				if u.team == 1 and (u.kind != "skeleton" or u.max_hp != 100 or u.atk != 10
+						or u.spd != 10 or u.move_range != 3 or u.attack_range != 1):
+					t4a_ok = false
+		for u in twb.units:
+			if u.team == 1:
+				cells[u.cell] = true
+		if cells.size() != 3:
+			t4_cells_ok = false
+		twb.queue_free()
+	_check(t4a_seen and t4a_ok, "四级阵容 A：3 只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）")
+	_check(t4b_seen and t4b_ok,
+		"四级阵容 B：1 只骷髅战士 + 2 只骷髅弓箭手（70 血 / 攻 16 / 速 9 / 移 3 / 射 4 / 闪避 10%）")
+	_check(t4_cells_ok, "四级战斗的敌人站在不同格子上")
+	_check(ResourceLoader.exists("res://assets/mini/skeleton.png")
+		and ResourceLoader.exists("res://assets/mini/skeleton_archer.png"),
+		"骷髅战士 / 骷髅弓箭手动画表都存在")
 	t4rs.queue_free()
 
 	# ---- 通关第一关后进入第二关：队伍 / 宝物 / 物品 / 金币全部保留 ----
@@ -684,8 +715,9 @@ func _initialize() -> void:
 		"进入第二关继承宝物 / 物品 / 金币")
 	_check(chrs.nodes.size() == chrs.NODE_COUNT
 		and String(chrs.nodes[0]["kind"]) == "skeletons"
-		and int(chrs.nodes[0]["count"]) == 3,
-		"第二关第 1 站是 3 只骷髅战士")
+		and int(chrs.nodes[0]["count"]) == 3
+		and int(chrs.nodes[0]["xp"]) == int(chrs.TIER4_XP),
+		"第二关第 1 站是四级战斗（3 个骷髅敌人）")
 	var ch2_tiers_ok := true
 	for ch2i in chrs.NODE_COUNT:
 		var ch2t: int = chrs.battle_tier(ch2i)

@@ -2267,9 +2267,20 @@ func _ai_step(unit: Battle.UnitData) -> Vector2i:
 	if foe == null:
 		return Vector2i(-1, -1)
 	var best := Vector2i(-1, -1)
+	var reach := battle.reachable_cells(unit)
+	# 远程（射程 > 1）：先找走完就能打到目标、且离目标最远的格子（站在射程边缘，别贴脸）
+	if unit.attack_range > 1:
+		var far := -1
+		for c in reach:
+			var d := battle.dist_to_unit(c, foe)
+			if d <= unit.attack_range and d > far:
+				far = d
+				best = c
+		if best.x >= 0:
+			return best
 	var best_cheb := 9999
 	var best_manh := 9999
-	for c in battle.reachable_cells(unit):
+	for c in reach:
 		var ch := battle.cheb_to_unit(c, foe)
 		var mh := battle.dist_to_unit(c, foe)
 		if ch < best_cheb or (ch == best_cheb and mh < best_manh):
