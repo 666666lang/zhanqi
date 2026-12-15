@@ -1027,7 +1027,7 @@ func can_enter_next_chapter() -> bool:
 	return is_complete() and chapter < CHAPTER_COUNT
 
 
-## 进入下一关：保留队伍（等级 / 血量 / 转职）、宝物、物品、金币，
+## 进入下一关：保留队伍（等级 / 转职）、宝物、物品、金币，全队回满血满气，
 ## 重新生成一条全新的 16 站路线；进度回到第 1 站。
 func next_chapter() -> bool:
 	if not can_enter_next_chapter():
@@ -1048,6 +1048,12 @@ func next_chapter() -> bool:
 	elite_used = false
 	elite2_used = false
 	elite3_used = false
+	# 到新一关：全队回满血、满气
+	for m in party:
+		m["hp"] = member_max_hp(m)
+		var mmax := int(m.get("mana_max", 0))
+		if mmax > 0:
+			m["mana"] = mmax
 	var lanes: Array = _build_nodes(true)
 	nodes = lanes[0]
 	nodes_alt = lanes[1]

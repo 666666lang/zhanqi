@@ -662,6 +662,8 @@ func _initialize() -> void:
 			"promo": "shield", "mana_max": 12, "mana": 5},
 		{"job": "archer", "hp": 40, "xp": 0.0, "level": 2, "hp_bonus": 0},
 	]
+	var chsm_max: int = chrs.member_max_hp(chrs.party[0])
+	var charch_max: int = chrs.member_max_hp(chrs.party[1])
 	chrs.treasures = ["longbow", "cake"]
 	chrs.items = {"small_potion": 2}
 	chrs.gold = 321
@@ -670,10 +672,13 @@ func _initialize() -> void:
 	_check(chrs.next_chapter(), "next_chapter() 成功")
 	_check(int(chrs.chapter) == 2 and chrs.progress == 0 and not chrs.is_complete(),
 		"进入第二关：chapter = 2、进度回到第 1 站")
-	_check(chrs.party.size() == 2 and int(chrs.party[0]["hp"]) == 50
-		and String(chrs.party[0]["promo"]) == "shield" and int(chrs.party[0]["level"]) == 3
-		and int(chrs.party[1]["level"]) == 2,
-		"进入第二关继承队伍（等级 / 血量 / 转职）")
+	_check(chrs.party.size() == 2 and String(chrs.party[0]["promo"]) == "shield"
+		and int(chrs.party[0]["level"]) == 3 and int(chrs.party[1]["level"]) == 2,
+		"进入第二关继承队伍（等级 / 转职）")
+	_check(int(chrs.party[0]["hp"]) == chsm_max and int(chrs.party[0]["mana"]) == 12
+		and int(chrs.party[1]["hp"]) == charch_max,
+		"进入第二关队伍回满血满气（盾兵 %d 血 %d 气 / 弓手 %d 血）" % [
+			int(chrs.party[0]["hp"]), int(chrs.party[0]["mana"]), int(chrs.party[1]["hp"])])
 	_check(chrs.treasures.has("longbow") and chrs.treasures.has("cake")
 		and chrs.gold == 321 and int(chrs.items.get("small_potion", 0)) == 2,
 		"进入第二关继承宝物 / 物品 / 金币")
