@@ -3280,6 +3280,35 @@ func _initialize() -> void:
 	hrs.finish_event("leave")
 	_check(hrs.gold == 100 and hrs.progress == 4 and int(hrs.party[0]["hp"]) == 55,
 		"牧师：离开不花钱、不回血，只推进")
+	# 接受馈赠：得一件道具（70% 小血瓶 / 30% 其他），不花钱，推进一站
+	hrs.progress = 5
+	hrs.items = {}
+	hrs.gold = 100
+	var gift_got: String = hrs.finish_event("priest_gift")
+	_check(gift_got != "" and hrs.ITEMS.has(gift_got) and hrs.progress == 6
+		and int(hrs.items.get(gift_got, 0)) == 1 and hrs.gold == 100,
+		"牧师：接受馈赠得到一件道具（%s）、不花钱、推进" % gift_got)
+	hrs.items = {}
+	var g_sp := 0
+	var g_other := 0
+	var g_bad := 0
+	for gi in 2000:
+		var gid: String = hrs.priest_gift()
+		if gid == "small_potion":
+			g_sp += 1
+		elif hrs.ITEMS.has(gid):
+			g_other += 1
+		else:
+			g_bad += 1
+	_check(g_bad == 0 and g_sp + g_other == 2000, "馈赠只会给道具表里的道具")
+	_check(g_sp >= 1240 and g_sp <= 1560,
+		"馈赠 70%% 是小血瓶（2000 次里 %d 次，%.1f%%）" % [g_sp, g_sp * 100.0 / 2000.0])
+	_check(g_other >= 400, "馈赠 30%% 是其他道具（%d 次）" % g_other)
+	_check(int(hrs.items.get("small_potion", 0)) == g_sp
+		and int(hrs.items.get("big_potion", 0)) > 0
+		and int(hrs.items.get("small_mana_potion", 0)) > 0
+		and int(hrs.items.get("big_mana_potion", 0)) > 0,
+		"另外三种道具（大血瓶 / 小蓝瓶 / 大气瓶）都会作为馈赠出现")
 	hrs.queue_free()
 
 	# ---- 远射 = 必定暴击 ----

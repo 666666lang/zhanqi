@@ -71,6 +71,9 @@ var _ring_key := Vector2i(-1, -1)  # 毛笔圈正在画的是哪个节点（换�
 var _tavern_open := false
 var _shop_open := false
 var _event_open := false
+var _toast_text := ""             # 地图上的短提示（获得物品之类）
+var _toast_tex: Texture2D = null
+var _toast_t := 0.0
 var _chest_open := false
 var _chest_stage := 0
 var _chest_reward := ""
@@ -162,6 +165,7 @@ func _make_embers() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_toast_t = maxf(0.0, _toast_t - delta)
 	# 别的场景里生效的宝物机制（比如西瓜）：到这一屏补播特效
 	for fx_id in RunState.take_fx():
 		_pulse_treasure(String(fx_id))
@@ -211,6 +215,13 @@ func _node_radius(i: int, lane: int) -> float:
 
 func _is_tavern(i: int, lane: int) -> bool:
 	return String(RunState.node_at(i, lane)["type"]) == "tavern"
+
+
+## 事件卡的选项框：牧师有三个选项（支付 / 接受馈赠 / 离开），其余事件两个。
+func _event_choice_rect(i: int) -> Rect2:
+	if _event_kind() == "priest":
+		return Rect2(480, 640 + i * 78, 640, 66)
+	return _event_top_rect() if i == 0 else _event_bottom_rect()
 
 
 func _event_panel_rect() -> Rect2:
@@ -405,12 +416,15 @@ func _gui_input(event: InputEvent) -> void:
 		elif _chest_open:
 			over = _chest_btn_rect().has_point(event.position)
 		elif _event_open:
-			over = _event_top_rect().has_point(event.position) \
-				or _event_bottom_rect().has_point(event.position)
-			# 牧师的「付钱」在金币不够时点不动：那一格不给手型光标
-			if _event_kind() == "priest" and not RunState.can_pay_priest() \
-					and _event_top_rect().has_point(event.position):
-				over = false
+			if _event_kind() == "priest":
+				for ci in 3:
+					if _event_choice_rect(ci).has_point(event.position):
+						# 牧师的「付钱」在金币不够时点不动：那一格不给手型光标
+						over = ci != 0 or RunState.can_pay_priest()
+						break
+			else:
+				over = _event_top_rect().has_point(event.position) \
+					or _event_bottom_rect().has_point(event.position)
 		elif _shop_open:
 			over = _shop_leave_rect().has_point(event.position)
 			for i in _shop_card_count():
@@ -803,17 +817,30 @@ func _event_click(pos: Vector2) -> void:
 	var kind := _event_kind()
 	var thorns := kind == "thorns"
 	var priest := kind == "priest"
-	if _event_top_rect().has_point(pos):
-		if priest:
-			# 金币不够：点了没反应，卡片留着，只能选「离开」
+	if priest:
+		if _event_choice_rect(0).has_point(pos):
+			# 金币不够：点了没反应，卡片留着
 			if not RunState.can_pay_priest():
 				return
 			RunState.finish_event("priest")
+		elif _event_choice_rect(1).has_point(pos):
+			# 接受馈赠：70% 小血瓶、30% 其他道具
+			var got := RunState.finish_event("priest_gift")
+			if got != "":
+				var info: Dictionary = RunState.ITEMS.get(got, {})
+				_show_toast("获得 %s ×1" % String(info.get("name", got)),
+					String(info.get("icon", "")))
+		elif _event_choice_rect(2).has_point(pos):
+			RunState.finish_event("leave")
 		else:
-			RunState.finish_event("thorns" if thorns else "heal")
+			return
+		_event_open = false
+		return
+	if _event_top_rect().has_point(pos):
+		RunState.finish_event("thorns" if thorns else "heal")
 		_event_open = false
 	elif _event_bottom_rect().has_point(pos):
-		RunState.finish_event("leave" if thorns or priest else "max_hp")
+		RunState.finish_event("leave" if thorns else "max_hp")
 		_event_open = false
 
 
@@ -1091,6 +1118,34 @@ func _draw() -> void:
 		_draw_failure()
 	elif RunState.is_complete():
 		_draw_complete()
+	if _toast_t > 0.0:
+		_draw_toast()
+
+
+## 顶部中间的小提示（获得物品之类），2.2 秒后淡出。
+func _show_toast(text: String, icon_path := "") -> void:
+	_toast_text = text
+	_toast_tex = null
+	if icon_path != "" and ResourceLoader.exists(icon_path):
+		_toast_tex = load(icon_path)
+	_toast_t = 2.2
+
+
+func _draw_toast() -> void:
+	var a := clampf(_toast_t / 0.4, 0.0, 1.0)
+	var w := 420.0
+	var r := Rect2((W - w) * 0.5, 128.0, w, 54.0)
+	Art.round_rect(self, Rect2(r.position + Vector2(0, 4), r.size), 14.0,
+		Color(0, 0, 0, 0.35 * a))
+	Art.round_rect(self, r, 14.0, Color(0.10, 0.07, 0.04, 0.92 * a),
+		Color(Art.GOLD, 0.8 * a), 1.8)
+	var tx := r.position.x + 20.0
+	if _toast_tex != null:
+		draw_texture_rect(_toast_tex, Rect2(tx, r.position.y + 11.0, 32.0, 32.0), false,
+			Color(1, 1, 1, a))
+		tx += 42.0
+	Art.text(self, Vector2(tx, r.position.y + 14.0), _toast_text, 16,
+		Color(Art.CREAM, a), true)
 
 
 func _draw_embers() -> void:
@@ -1520,8 +1575,9 @@ func _draw_event_panel() -> void:
 			RunState.PRIEST_GOLD, int(round(RunState.PRIEST_HEAL * 100.0))]
 		if not can_pay:
 			pay_label += "　金币不足"
-		_draw_event_choice(_event_top_rect(), pay_label, can_pay)
-		_draw_event_choice(_event_bottom_rect(), "离开")
+		_draw_event_choice(_event_choice_rect(0), pay_label, can_pay)
+		_draw_event_choice(_event_choice_rect(1), "接受馈赠（获得一个物品）")
+		_draw_event_choice(_event_choice_rect(2), "离开")
 	else:
 		_draw_event_choice(_event_top_rect(), "取暖（全队回复30%血量）")
 		_draw_event_choice(_event_bottom_rect(), "加固行囊（全队生命上限+5）")

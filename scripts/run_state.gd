@@ -1259,6 +1259,21 @@ func thorn_gold() -> void:
 	gold += THORN_GOLD
 
 
+## 路过的牧师「接受馈赠」：白得一件消耗品——70% 小血瓶，30% 其他道具（其余道具等概率）。
+## 返回得到的道具 id。
+func priest_gift() -> String:
+	var got := "small_potion"
+	if randi() % 100 >= 70:
+		var others: Array = []
+		for id in ITEMS.keys():
+			if String(id) != "small_potion":
+				others.append(String(id))
+		if not others.is_empty():
+			got = String(others[randi() % others.size()])
+	items[got] = item_count(got) + 1
+	return got
+
+
 ## 路过的牧师：钱够不够付 PRIEST_GOLD。
 func can_pay_priest() -> bool:
 	return gold >= PRIEST_GOLD
@@ -1290,6 +1305,8 @@ func finish_event(choice: String) -> String:
 	elif choice == "priest":
 		if not priest_heal():
 			return got          # 金币不够：什么都不发生，也不推进
+	elif choice == "priest_gift":
+		got = priest_gift()
 	progress += 1
 	return got
 
