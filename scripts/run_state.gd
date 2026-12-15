@@ -191,6 +191,16 @@ const BOSS_XP := 90             # 关底 BOSS 战经验
 const TIER1_XP := 12
 const TIER2_XP := 24
 
+# 四级普通战斗：第二关第 1～5 站（索引 0～4），三只骷髅战士
+const TIER4_FROM := 0
+const TIER4_TO := 4
+const TIER4_XP := 60             # 四级战斗经验
+const SKELETON_HP := 100
+const SKELETON_ATK := 10
+const SKELETON_SPD := 10
+const SKELETON_MOVE := 3
+const SKELETON_COUNT := 3
+
 # 事件（篝火 / 冒险者日志 / 荆棘金币）
 const CAMPFIRE_HEAL := 0.3    # 取暖：全队回复 30% 生命上限
 const CAMPFIRE_HP := 5        # 加个菜：全队生命上限 +5
@@ -326,6 +336,7 @@ var nodes: Array = []          # 上路（第 1～7 站两条路共用同一份�
 var nodes_alt: Array = []      # 下路（第 8 站起与上路各自生成）
 var lane := -1                 # 选定的路：-1 = 还没选；LANE_UP / LANE_DOWN
 var progress := 0
+var chapter := 1                 # 第几关（第二关的第 1～5 站是四级普通战斗）
 var party: Array = []          # [{job: String, hp: int, xp: float, level: int}]
 var failed := false
 var last_level_ups: Array = [] # 最近一次战斗后的升级提示，给地图用
@@ -337,6 +348,7 @@ func _ready() -> void:
 
 func reset(random_encounters := true) -> void:
 	progress = 0
+	chapter = 1
 	failed = false
 	last_level_ups = []
 	treasures = []
@@ -684,8 +696,12 @@ func _randomize_node(node: Dictionary, i: int) -> void:
 		_make_chest(node)
 
 
-## 这一站如果抽到战斗，应该是几级：1 = 一级（第 1～4 站）、2 = 二级（第 6～9 站）、0 = 没有战斗。
+## 这一站如果抽到战斗，应该是几级：1 = 一级（第 1～4 站）、2 = 二级（第 6～9 站）、
+## 4 = 四级（第二关第 1～5 站），0 = 没有战斗。
 func battle_tier(i: int) -> int:
+	# 第二关：第 1～5 站是四级普通战斗
+	if chapter >= 2 and i >= TIER4_FROM and i <= TIER4_TO:
+		return 4
 	if i < TIER1_STATIONS:
 		return 1
 	if i >= TIER2_FROM and i <= TIER2_TO:
@@ -715,6 +731,8 @@ func _make_station_battle(node: Dictionary, i: int) -> void:
 			_make_tier1(node)
 		2:
 			_make_tier2(node)
+		4:
+			_make_tier4(node)
 		_:
 			_make_tier3(node)
 
@@ -808,6 +826,21 @@ func _make_wolf_elite(node: Dictionary) -> void:
 
 
 ## 三级普通战斗（第 11～14 站）：一个哥布林狂战士 + 两个哥布林新兵。
+## 四级普通战斗（第二关第 1～5 站）：三只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）。
+func _make_tier4(node: Dictionary) -> void:
+	node["type"] = "battle"
+	node["kind"] = "skeletons"
+	node["name"] = "骷髅战士"
+	node["hp"] = SKELETON_HP
+	node["atk"] = SKELETON_ATK
+	node["spd"] = SKELETON_SPD
+	node["count"] = SKELETON_COUNT
+	node["move"] = SKELETON_MOVE
+	node["range"] = 1
+	node["xp"] = TIER4_XP
+	node.erase("units")
+
+
 func _make_tier3(node: Dictionary) -> void:
 	node["type"] = "battle"
 	node["xp"] = TIER3_XP

@@ -484,6 +484,17 @@ func setup(party: Array = [], encounter: Dictionary = {}) -> void:
 			w.kind = "wolf"
 			w.move_range = int(encounter.get("move", MOVE_RANGE))
 			units.append(w)
+	elif kind == "skeletons":
+		# 四级普通战斗：三只骷髅战士，一字排开站在右侧（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）
+		var scount := clampi(int(encounter.get("count", 3)), 1, 4)
+		var sslots := [Vector2i(22, 12), Vector2i(23, 10), Vector2i(23, 14), Vector2i(24, 12)]
+		for i in scount:
+			var sk := UnitData.new(StringName("skeleton_%d" % i), e_name, 1,
+				[e_hp, e_atk, e_spd], sslots[i % sslots.size()])
+			sk.kind = "skeleton"
+			sk.move_range = int(encounter.get("move", MOVE_RANGE))
+			sk.attack_range = int(encounter.get("range", 1))
+			units.append(sk)
 	else:
 		var g := UnitData.new(&"goblin", e_name, 1, [e_hp, e_atk, e_spd], Vector2i(28, 12))
 		g.kind = "goblin"

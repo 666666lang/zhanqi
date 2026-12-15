@@ -609,6 +609,50 @@ func _initialize() -> void:
 	_check(comp3a > 0 and comp3b > 0 and comp3c > 0,
 		"三套三级阵容都会出现（%d / %d / %d）" % [comp3a, comp3b, comp3c])
 
+	# ---- 四级普通战斗：第二关第 1～5 站，3 只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1） ----
+	var t4rs = load("res://scripts/run_state.gd").new()
+	root.add_child(t4rs)
+	t4rs.reset(false)
+	t4rs.chapter = 2
+	var t4tiers_ok := true
+	for t4i in 5:
+		if t4rs.battle_tier(t4i) != 4:
+			t4tiers_ok = false
+	if t4rs.battle_tier(5) == 4:
+		t4tiers_ok = false
+	_check(t4tiers_ok, "第二关第 1～5 站是四级普通战斗")
+	t4rs.chapter = 1
+	_check(t4rs.battle_tier(0) == 1, "第一关第 1 站仍是一级战斗")
+	var t4node: Dictionary = {"index": 0}
+	t4rs._make_tier4(t4node)
+	_check(String(t4node["kind"]) == "skeletons" and int(t4node["count"]) == 3
+		and int(t4node["hp"]) == 100 and int(t4node["atk"]) == 10
+		and int(t4node["spd"]) == 10 and int(t4node["move"]) == 3
+		and int(t4node["range"]) == 1,
+		"四级战斗配置：3 只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）")
+	var t4b := Battle.new()
+	root.add_child(t4b)
+	t4b.setup([{"job": "swordsman", "name": "剑士", "hp": 300, "max_hp": 300, "atk": 10,
+		"spd": 10, "range": 1}], t4node)
+	var skels: Array = []
+	for u in t4b.units:
+		if u.kind == "skeleton":
+			skels.append(u)
+	var t4units_ok := skels.size() == 3 and t4b.units.size() == 4
+	for u in skels:
+		if u.max_hp != 100 or u.atk != 10 or u.spd != 10 or u.move_range != 3 \
+				or u.attack_range != 1 or u.display != "骷髅战士":
+			t4units_ok = false
+	_check(t4units_ok, "四级战斗是 1 剑士 + 3 只骷髅战士（100 血 / 攻 10 / 速 10 / 移 3 / 射 1）")
+	_check(ResourceLoader.exists("res://assets/mini/skeleton.png"), "骷髅战士动画表存在")
+	var sk_ok := true
+	for i2 in skels.size():
+		for j2 in range(i2 + 1, skels.size()):
+			if skels[i2].cell == skels[j2].cell:
+				sk_ok = false
+	_check(sk_ok, "三只骷髅站在不同格子上")
+	t4rs.queue_free()
+
 	var t3node: Dictionary = {"index": 10}
 	t3rs._make_tier3(t3node)
 	var b3 := Battle.new()

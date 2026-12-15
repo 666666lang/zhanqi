@@ -40,6 +40,10 @@ const MINI := {
 	"white_tiger": {"file": "white_tiger", "fw": 48, "fh": 32, "scale": 5.4,
 		"idle": [0, 4], "walk": [1, 6], "attack": [3, 8], "skill": [4, 11],
 		"hurt": [5, 2], "death": [6, 6]},
+	# 骷髅战士（四级普通战斗）：源素材 Minifolks 不死族 Without Outline/MiniSkeleton.png
+	# 6×6 格各 32px：待机 0 行 4 帧、行走 1 行 6 帧、攻击 3 行 5 帧、受击 4 行 4 帧、倒地 5 行 6 帧
+	"skeleton": {"file": "skeleton", "idle": [0, 4], "walk": [1, 6], "attack": [3, 5],
+		"hurt": [4, 4], "death": [5, 6]},
 }
 const MINI_FPS := {"idle": 6.0, "walk": 8.4, "attack": 16.0, "hurt": 14.0, "death": 12.0}
 const MINI_SCALE := 3.8
