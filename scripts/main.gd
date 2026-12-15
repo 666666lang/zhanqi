@@ -510,7 +510,11 @@ func _ready() -> void:
 		label = " + ".join(parts)
 	elif int(node.get("count", 1)) > 1:
 		label += " ×%d" % int(node["count"])
-	_log("第 %d 站 · %s" % [RunState.progress + 1, label], Art.GOLD)
+	if int(RunState.chapter) > 1:
+		_log("第 %d 关 · 第 %d 站 · %s" % [int(RunState.chapter), RunState.progress + 1, label],
+			Art.GOLD)
+	else:
+		_log("第 %d 站 · %s" % [RunState.progress + 1, label], Art.GOLD)
 	var names: Array = []
 	for m in RunState.party_units():
 		names.append("%s %d/%d" % [m["name"], m["hp"], m["max_hp"]])

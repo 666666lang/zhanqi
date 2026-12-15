@@ -451,8 +451,15 @@ func _gui_input(event: InputEvent) -> void:
 			_tavern_click(event.position)
 			return
 
-		if RunState.failed or RunState.is_complete():
+		if RunState.failed:
 			RunState.reset()
+			_hover = Vector2i(-1, -1)
+		elif RunState.is_complete():
+			# 还有下一关就带着队伍 / 宝物 / 物品 / 金币进入下一关；否则从头再来
+			if RunState.can_enter_next_chapter():
+				RunState.next_chapter()
+			else:
+				RunState.reset()
 			_hover = Vector2i(-1, -1)
 		else:
 			var hit := _node_at(event.position)
@@ -1437,6 +1444,9 @@ func _draw_top_bars() -> void:
 		draw_texture_rect(_gold_tex, Rect2(24, gy, 30, 30), false)
 	var gtxt := "%d" % RunState.gold
 	_ink_text(Vector2(62, gy + 3.0), gtxt, 20, Art.GOLD, true)
+	if int(RunState.chapter) > 1:
+		_ink_text(Vector2(150, gy + 6.0), "第 %d 关" % int(RunState.chapter), 15,
+			Art.CREAM, true)
 
 	# 第二栏：50% 的纯遮罩（没有底色），宝物直接摆上去
 	var bar2 := Rect2(0, TOP_BAR_H, W, TREASURE_BAR_H)
@@ -1646,11 +1656,17 @@ func _draw_complete() -> void:
 	Art.round_rect(self, Rect2(0, 0, W, H), 0.0, Color(0.02, 0.01, 0.05, 0.4))
 	var r := Rect2(500, 330, 600, 220)
 	Art.round_rect(self, r, 22.0, Color(Art.PANEL_HI, 0.98), Color(Art.GOLD, 0.85), 2.0)
-	Art.text(self, Vector2(r.position.x, r.position.y + 32), "远 征 完 成", 40, Art.GOLD, true,
+	var more := RunState.can_enter_next_chapter()
+	var title := "第 %d 关 完 成" % int(RunState.chapter)
+	if not more:
+		title = "全 部 通 关"
+	Art.text(self, Vector2(r.position.x, r.position.y + 32), title, 40, Art.GOLD, true,
 		HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	Art.text(self, Vector2(r.position.x, r.position.y + 100), "15 个站点全部通过",
+	Art.text(self, Vector2(r.position.x, r.position.y + 100), "本关 15 个站点全部通过",
 		14, Art.CREAM, false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-	Art.text(self, Vector2(r.position.x, r.position.y + 138), "点击任意处再来一次",
+	Art.text(self, Vector2(r.position.x, r.position.y + 138),
+		("点击进入第 %d 关（队伍 / 宝物 / 物品 / 金币保留）" % (int(RunState.chapter) + 1))
+			if more else "点击任意处再来一次",
 		12, Art.MUTED, false, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 

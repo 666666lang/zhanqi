@@ -618,8 +618,6 @@ func _initialize() -> void:
 	for t4i in 5:
 		if t4rs.battle_tier(t4i) != 4:
 			t4tiers_ok = false
-	if t4rs.battle_tier(5) == 4:
-		t4tiers_ok = false
 	_check(t4tiers_ok, "第二关第 1～5 站是四级普通战斗")
 	t4rs.chapter = 1
 	_check(t4rs.battle_tier(0) == 1, "第一关第 1 站仍是一级战斗")
@@ -652,6 +650,50 @@ func _initialize() -> void:
 				sk_ok = false
 	_check(sk_ok, "三只骷髅站在不同格子上")
 	t4rs.queue_free()
+
+	# ---- 通关第一关后进入第二关：队伍 / 宝物 / 物品 / 金币全部保留 ----
+	var chrs = load("res://scripts/run_state.gd").new()
+	root.add_child(chrs)
+	chrs.reset(false)
+	_check(int(chrs.chapter) == 1 and not chrs.can_enter_next_chapter(),
+		"第一关刚开始不能进第二关")
+	chrs.party = [
+		{"job": "swordsman", "hp": 50, "xp": 30.0, "level": 3, "hp_bonus": 0,
+			"promo": "shield", "mana_max": 12, "mana": 5},
+		{"job": "archer", "hp": 40, "xp": 0.0, "level": 2, "hp_bonus": 0},
+	]
+	chrs.treasures = ["longbow", "cake"]
+	chrs.items = {"small_potion": 2}
+	chrs.gold = 321
+	chrs.progress = chrs.NODE_COUNT
+	_check(chrs.is_complete() and chrs.can_enter_next_chapter(), "第一关通关后可以进入第二关")
+	_check(chrs.next_chapter(), "next_chapter() 成功")
+	_check(int(chrs.chapter) == 2 and chrs.progress == 0 and not chrs.is_complete(),
+		"进入第二关：chapter = 2、进度回到第 1 站")
+	_check(chrs.party.size() == 2 and int(chrs.party[0]["hp"]) == 50
+		and String(chrs.party[0]["promo"]) == "shield" and int(chrs.party[0]["level"]) == 3
+		and int(chrs.party[1]["level"]) == 2,
+		"进入第二关继承队伍（等级 / 血量 / 转职）")
+	_check(chrs.treasures.has("longbow") and chrs.treasures.has("cake")
+		and chrs.gold == 321 and int(chrs.items.get("small_potion", 0)) == 2,
+		"进入第二关继承宝物 / 物品 / 金币")
+	_check(chrs.nodes.size() == chrs.NODE_COUNT
+		and String(chrs.nodes[0]["kind"]) == "skeletons"
+		and int(chrs.nodes[0]["count"]) == 3,
+		"第二关第 1 站是 3 只骷髅战士")
+	var ch2_tiers_ok := true
+	for ch2i in chrs.NODE_COUNT:
+		var ch2t: int = chrs.battle_tier(ch2i)
+		if ch2t != 0 and ch2t != 4:
+			ch2_tiers_ok = false
+	_check(ch2_tiers_ok, "第二关的普通战斗全是四级（五级/六级敌人还没定义）")
+	_check(chrs.battle_tier(0) == 4 and chrs.battle_tier(4) == 4, "第二关第 1～5 站是四级战斗")
+	chrs.progress = chrs.NODE_COUNT
+	_check(not chrs.can_enter_next_chapter() and not chrs.next_chapter(),
+		"第二关通关后没有第三关")
+	chrs.reset(false)
+	_check(int(chrs.chapter) == 1, "重新开始回到第一关")
+	chrs.queue_free()
 
 	var t3node: Dictionary = {"index": 10}
 	t3rs._make_tier3(t3node)

@@ -3,6 +3,7 @@ extends Node
 ## 作为 Autoload 注册（project.godot → [autoload] RunState），在场景切换间保持状态。
 
 const NODE_COUNT := 16
+const CHAPTER_COUNT := 2          # 目前有两关，每关一条全新的 16 站路线
 const FORK_FROM := 7             # 第 8 站（索引 7）起分叉成上下两条路
 const LANE_UP := 0                # 上路
 const LANE_DOWN := 1              # 下路
@@ -580,11 +581,14 @@ func _make_node(i: int, random_encounters: bool) -> Dictionary:
 		"xp": 0,
 	}
 	if i == 0:
-		# 第 1 站固定普通战斗
+		# 第 1 站固定普通战斗（第二关的第 1 站是四级：骷髅战士）
 		if random_encounters:
-			_make_tier1(node)
+			if chapter >= 2:
+				_make_tier4(node)
+			else:
+				_make_tier1(node)
 		else:
-			node["xp"] = TIER1_XP
+			node["xp"] = TIER4_XP if chapter >= 2 else TIER1_XP
 	elif TAVERN_STATIONS.has(i):
 		# 第 5 / 10 站固定是酒馆
 		_make_tavern(node)
@@ -650,8 +654,10 @@ func _blank_node(i: int, row: Array) -> Dictionary:
 ## 给节点随机抽类型：普通战斗 / 事件 / 宝箱 / 商店（酒馆只在第 5、10 站）。
 ## 宝箱和商店各 15%，剩下的概率由战斗和事件平分。
 func _randomize_node(node: Dictionary, i: int) -> void:
+	# 第一关的三种精英（熊 / 石头人 / 狼骑兵）只在第一关出现；第二关的精英还没定义
+	var ch1 := chapter <= 1
 	# 第 2～4 站：熊 25% / 战斗 30% / 事件 30% / 宝箱 15%（精英每局最多一次；这一段没有商店）
-	if ELITE_STATIONS.has(i) and not elite_used:
+	if ch1 and ELITE_STATIONS.has(i) and not elite_used:
 		var bear_roll := randi() % 100
 		var bear_half := int((100 - ELITE_PCT - CHEST_PCT) * 0.5)  # 战斗 / 事件各 30%
 		if bear_roll < ELITE_PCT:
@@ -665,11 +671,11 @@ func _randomize_node(node: Dictionary, i: int) -> void:
 			_make_chest(node)
 		return
 	# 第 6～9 站：先有 1/4 概率换成「二级精英」（每局最多一次），没抽到就照旧四选一
-	if ELITE2_STATIONS.has(i) and not elite2_used and randi() % 4 == 0:
+	if ch1 and ELITE2_STATIONS.has(i) and not elite2_used and randi() % 4 == 0:
 		_make_golem_elite(node)
 		return
 	# 第 11～14 站：先有 1/4 概率换成「三级精英」（每条路最多一次），没抽到就照旧四选一
-	if ELITE3_STATIONS.has(i) and not elite3_used and randi() % 4 == 0:
+	if ch1 and ELITE3_STATIONS.has(i) and not elite3_used and randi() % 4 == 0:
 		_make_wolf_elite(node)
 		return
 	# 其余站点：有对应档位战斗的 → 战斗 / 事件 / 商店 / 宝箱；
@@ -699,9 +705,14 @@ func _randomize_node(node: Dictionary, i: int) -> void:
 ## 这一站如果抽到战斗，应该是几级：1 = 一级（第 1～4 站）、2 = 二级（第 6～9 站）、
 ## 4 = 四级（第二关第 1～5 站），0 = 没有战斗。
 func battle_tier(i: int) -> int:
-	# 第二关：第 1～5 站是四级普通战斗
-	if chapter >= 2 and i >= TIER4_FROM and i <= TIER4_TO:
-		return 4
+	if chapter >= 2:
+		# 第二关：第 1～5 站是四级普通战斗（骷髅战士）
+		# 6～14 站的五级 / 六级敌人还没定义，先也刷四级
+		if (i >= TIER4_FROM and i <= TIER4_TO) \
+				or (i >= TIER2_FROM and i <= TIER2_TO) \
+				or (i >= TIER3_FROM and i <= TIER3_TO):
+			return 4
+		return 0
 	if i < TIER1_STATIONS:
 		return 1
 	if i >= TIER2_FROM and i <= TIER2_TO:
@@ -1009,6 +1020,38 @@ func choose_lane(lane_of: int) -> void:
 
 func is_complete() -> bool:
 	return progress >= NODE_COUNT
+
+
+## 通关当前关之后，后面还有没有下一关。
+func can_enter_next_chapter() -> bool:
+	return is_complete() and chapter < CHAPTER_COUNT
+
+
+## 进入下一关：保留队伍（等级 / 血量 / 转职）、宝物、物品、金币，
+## 重新生成一条全新的 16 站路线；进度回到第 1 站。
+func next_chapter() -> bool:
+	if not can_enter_next_chapter():
+		return false
+	chapter += 1
+	progress = 0
+	lane = -1
+	failed = false
+	last_level_ups = []
+	pending_gold = 0
+	pending_gold_claimed = false
+	pending_treasure = ""
+	pending_treasure_claimed = false
+	shop_stock = []
+	shop_bought = []
+	shop_items = []
+	shop_items_bought = []
+	elite_used = false
+	elite2_used = false
+	elite3_used = false
+	var lanes: Array = _build_nodes(true)
+	nodes = lanes[0]
+	nodes_alt = lanes[1]
+	return true
 
 
 ## 当前站点该进哪个界面：tavern / chest / journal / campfire / thorns / priest / battle
