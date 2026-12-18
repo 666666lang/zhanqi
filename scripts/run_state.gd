@@ -1648,6 +1648,8 @@ func finish_battle(won: bool, records: Array, auto_loot := true) -> void:
 	var xp_total := battle_xp_total()
 	var share_count := xp_share_count(records)
 	last_level_ups = []
+	if xp_total > 0 and has_treasure("goose_egg"):
+		queue_fx("goose_egg")        # 回到地图时宝物栏图标闪一下（不弹提示）
 	for i in party.size():
 		for r in records:
 			if int(r.get("index", -1)) != i:
