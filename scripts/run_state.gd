@@ -266,6 +266,8 @@ const TREASURES := {
 		"job": "", "icon": "res://assets/treasures/cake.png"},
 	"portfolio": {"name": "冒险日志", "desc": "精英战开始时精英只有 80% 血量", "color": "b0a080",
 		"job": "", "icon": "res://assets/treasures/portfolio.png"},
+	"quail_egg": {"name": "鹌鹑蛋", "desc": "离开商店时，金币 +40%", "color": "e8dcc0",
+		"job": "", "icon": "res://assets/treasures/quail_egg.png"},
 }
 
 ## 锁住的宝物：功能依赖还没做出来的系统，暂时不放进宝箱池。
@@ -273,7 +275,7 @@ const LOCKED_TREASURES := []              # 暂时没有锁住的宝物（曲奇
 
 ## 特殊宝物：只能通过专门渠道（事件 / 赠礼 / 章节奖励等）获得，
 ## 不会出现在商店、宝箱、精英掉落、BOSS 黄金掉落里。加 id 到这里即可。
-const SPECIAL_TREASURES := []
+const SPECIAL_TREASURES := ["quail_egg"]     # 鹌鹑蛋
 
 ## 黄金系列：宝箱和精英掉落都抽不到，只能在商店买（售价 GOLD_SHOP_PRICE）。
 const GOLD_TREASURES := ["gold_crown", "gold_axe", "gold_tooth", "gold_arrowhead"]
@@ -1253,9 +1255,16 @@ func shop_buy(id: String) -> bool:
 	return true
 
 
-## 离开商店：推进路线。
-func leave_shop() -> void:
+## 离开商店：推进路线；有「鹌鹑蛋」时金币 +40%（四舍五入）。
+## 返回这次拿到的加成金币（没有触发就是 0）。
+func leave_shop() -> int:
+	var bonus := 0
+	if has_treasure("quail_egg"):
+		bonus = int(round(float(gold) * 0.4))
+		gold += bonus
+		queue_fx("quail_egg")
 	progress += 1
+	return bonus
 
 
 ## 进入商店：有「曲奇」时全队回复 15% 生命上限。

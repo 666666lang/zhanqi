@@ -1923,7 +1923,8 @@ func _initialize() -> void:
 				camps += 1
 	_check(not chest_node.is_empty() and String(chest_node["name"]) == "宝箱",
 		"地图上有宝箱（篝火 %d / 宝箱 %d）" % [camps, chests])
-	_check(evs.TREASURES.size() == 22 and evs.TREASURES.has("iron_sword")
+	_check(evs.TREASURES.size() == 22 + evs.SPECIAL_TREASURES.size()
+		and evs.TREASURES.has("iron_sword")
 		and evs.TREASURES.has("chestplate") and evs.TREASURES.has("big_meat")
 		and evs.TREASURES.has("watermelon") and evs.TREASURES.has("gold_crown")
 		and evs.TREASURES.has("gold_axe") and evs.TREASURES.has("longbow")
@@ -1934,7 +1935,9 @@ func _initialize() -> void:
 		and evs.TREASURES.has("staff") and evs.TREASURES.has("hellfire")
 		and evs.TREASURES.has("ice_gem") and evs.TREASURES.has("bread")
 		and evs.TREASURES.has("cookie") and evs.TREASURES.has("cake")
-		and evs.TREASURES.has("portfolio"), "宝物有二十二件（含冒险日志）")
+		and evs.TREASURES.has("portfolio") and evs.TREASURES.has("quail_egg")
+		and evs.SPECIAL_TREASURES.has("quail_egg"),
+		"宝物 22 件常规 + %d 件特殊（含冒险日志 / 鹌鹑蛋）" % evs.SPECIAL_TREASURES.size())
 	# 三个职业都在队伍里：22 件宝物才可能全部开出来
 	evs.party = [{"job": "swordsman", "hp": 50, "xp": 0.0, "level": 1, "hp_bonus": 0},
 		{"job": "archer", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0},
@@ -3200,6 +3203,37 @@ func _initialize() -> void:
 	var prog_before: int = cheap.progress
 	cheap.leave_shop()
 	_check(cheap.progress == prog_before + 1, "离开商店推进一站")
+	# 鹌鹑蛋：离开商店时金币 +40%
+	var qrs = load("res://scripts/run_state.gd").new()
+	root.add_child(qrs)
+	qrs.reset(false)
+	qrs.treasures = ["quail_egg"]
+	qrs.gold = 100
+	qrs.progress = 3
+	var qbonus: int = qrs.leave_shop()
+	_check(qbonus == 40 and qrs.gold == 140 and qrs.progress == 4,
+		"鹌鹑蛋：离开商店金币 +40%%（100 → %d，加成 %d）" % [qrs.gold, qbonus])
+	qrs.gold = 123
+	var qbonus2: int = qrs.leave_shop()
+	_check(qbonus2 == 49 and qrs.gold == 172,
+		"鹌鹑蛋：123 金币四舍五入加成 49（→ %d）" % qrs.gold)
+	qrs.treasures = []
+	qrs.gold = 100
+	var qbonus3: int = qrs.leave_shop()
+	_check(qbonus3 == 0 and qrs.gold == 100, "没有鹌鹑蛋：离开商店金币不变")
+	# 鹌鹑蛋是特殊宝物：商店买不到、宝箱开不出
+	qrs.treasures = []
+	qrs.shop_stock = ["quail_egg"]
+	qrs.gold = 9999
+	_check(not qrs.shop_buy("quail_egg") and qrs.gold == 9999, "鹌鹑蛋不能在商店购买")
+	var qchest := ""
+	var qchest_ok := true
+	for qc in 80:
+		qchest = qrs.open_chest()
+		if qchest == "quail_egg":
+			qchest_ok = false
+	_check(qchest_ok, "鹌鹑蛋开宝箱开不出来（80 次）")
+	qrs.queue_free()
 	# 曲奇已解锁 + 进商店回血
 	_check(not shs.LOCKED_TREASURES.has("cookie"), "曲奇已经解锁（能出现在商店/宝箱里）")
 	shs.treasures = ["cookie"]
