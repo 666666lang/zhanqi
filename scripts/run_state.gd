@@ -270,6 +270,8 @@ const TREASURES := {
 		"job": "", "icon": "res://assets/treasures/quail_egg.png"},
 	"goose_egg": {"name": "鹅蛋", "desc": "战斗胜利获得的经验 +15%", "color": "e8e4d8",
 		"job": "", "icon": "res://assets/treasures/goose_egg.png"},
+	"lizard_egg": {"name": "蜥蜴蛋", "desc": "每次进入事件，队伍每名角色获得 30 点经验",
+		"color": "b8d078", "job": "", "icon": "res://assets/treasures/lizard_egg.png"},
 }
 
 ## 锁住的宝物：功能依赖还没做出来的系统，暂时不放进宝箱池。
@@ -277,7 +279,7 @@ const LOCKED_TREASURES := []              # 暂时没有锁住的宝物（曲奇
 
 ## 特殊宝物：只能通过专门渠道（事件 / 赠礼 / 章节奖励等）获得，
 ## 不会出现在商店、宝箱、精英掉落、BOSS 黄金掉落里。加 id 到这里即可。
-const SPECIAL_TREASURES := ["quail_egg", "goose_egg"]     # 鹌鹑蛋 / 鹅蛋
+const SPECIAL_TREASURES := ["quail_egg", "goose_egg", "lizard_egg"]   # 鹌鹑蛋 / 鹅蛋 / 蜥蜴蛋
 
 ## 黄金系列：宝箱和精英掉落都抽不到，只能在商店买（售价 GOLD_SHOP_PRICE）。
 const GOLD_TREASURES := ["gold_crown", "gold_axe", "gold_tooth", "gold_arrowhead"]
@@ -307,6 +309,7 @@ const CHESTPLATE_DR := 10          # 胸甲：剑士受到伤害 -10%
 const BIG_MEAT_HP_MULT := 1.15     # 大肉：剑士生命上限 +15%
 const WATERMELON_HEAL := 0.1       # 西瓜：剑士战后回复 10% 生命上限
 const GOOSE_EGG_XP_PCT := 15        # 鹅蛋：战斗胜利获得的经验 +15%
+const LIZARD_EGG_XP := 30           # 蜥蜴蛋：每次进入事件，每人 +30 经验
 const CROWN_SHIELD_PCT := 15       # 黄金头冠：回合结束获得攻击 15% 的护甲
 const GOLD_AXE_ATK_GROWTH := 10    # 黄金巨斧：每次技能伤害后本场攻击 +10%
 const LONGBOW_CRIT_DMG := 30       # 长弓：弓手暴击伤害 +30%（1.5 → 1.8 倍）
@@ -1178,6 +1181,14 @@ func enter_tavern() -> void:
 	for m in party:
 		var mx := member_max_hp(m)
 		m["hp"] = mini(mx, int(m["hp"]) + int(round(mx * ratio)))
+
+
+## 进入事件站（篝火 / 冒险者日志 / 荆棘金币 / 路过的牧师）：有「蜥蜴蛋」时队伍每人 +30 经验。
+func on_enter_event() -> void:
+	if not has_treasure("lizard_egg"):
+		return
+	add_xp_all(LIZARD_EGG_XP)
+	queue_fx("lizard_egg")
 
 
 ## 进入战斗前的增益：有「蛋糕」时，BOSS 战开打前全队回 25% 生命上限。

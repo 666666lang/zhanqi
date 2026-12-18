@@ -1071,9 +1071,11 @@ func _enter_current(lane: int) -> void:
 			_chest_stage = 0
 			_chest_reward = ""
 		"journal":
+			RunState.on_enter_event()
 			_journal_open = true
 			_journal_stage = 0
 		"campfire", "thorns", "priest":
+			RunState.on_enter_event()
 			_event_open = true
 		_:
 			# 进战斗前结算「蛋糕」（BOSS 战回血）

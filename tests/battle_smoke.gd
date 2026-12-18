@@ -3271,6 +3271,33 @@ func _initialize() -> void:
 		and (gprev2.is_empty() or int(gprev2[0]["to"]) == 3),
 		"鹅蛋的加成同样体现在升级预览里（52 经验：有蛋升到 4 级、没蛋到 3 级）")
 	gers.queue_free()
+	# 蜥蜴蛋：每次进入事件，每人 +30 经验（不进随机池，grant_treasure 发放）
+	var lizrs = load("res://scripts/run_state.gd").new()
+	root.add_child(lizrs)
+	lizrs.reset(false)
+	lizrs.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "archer", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	lizrs.treasures = ["lizard_egg"]
+	lizrs.progress = 0
+	lizrs.on_enter_event()
+	_check(absf(float(lizrs.party[0]["xp"]) - 30.0) < 0.001
+		and absf(float(lizrs.party[1]["xp"]) - 30.0) < 0.001
+		and int(lizrs.party[0]["level"]) == 3 and int(lizrs.party[1]["level"]) == 3
+		and lizrs.progress == 0,
+		"蜥蜴蛋：进入事件每人 +30 经验（1 级 → 3 级，不推进）")
+	lizrs.on_enter_event()
+	_check(absf(float(lizrs.party[0]["xp"]) - 60.0) < 0.001
+		and absf(float(lizrs.party[1]["xp"]) - 60.0) < 0.001,
+		"蜥蜴蛋：再进一次事件又 +30（累计 60）")
+	lizrs.treasures = []
+	lizrs.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	lizrs.on_enter_event()
+	_check(absf(float(lizrs.party[0]["xp"])) < 0.001, "没有蜥蜴蛋：进入事件不加经验")
+	lizrs.treasures = []
+	lizrs.gold = 99999
+	lizrs.shop_stock = ["lizard_egg"]
+	_check(not lizrs.shop_buy("lizard_egg"), "蜥蜴蛋不能在商店购买")
+	lizrs.queue_free()
 	# 曲奇已解锁 + 进商店回血
 	_check(not shs.LOCKED_TREASURES.has("cookie"), "曲奇已经解锁（能出现在商店/宝箱里）")
 	shs.treasures = ["cookie"]
