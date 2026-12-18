@@ -584,8 +584,13 @@ func _draw_shop_panel() -> void:
 		var ii: Dictionary = RunState.ITEMS[iid]
 		item_bits.append("%s %d" % [String(ii["name"]), int(ii["price"])])
 	# 副标题居中，右边不能压到钱包：只写价格不写寒暄，道具多了就逐级缩小字号
+	var normal_price := int(RunState.SHOP_PRICE)
+	var gold_price := int(RunState.GOLD_SHOP_PRICE)
+	if RunState.has_treasure("ptero_egg"):
+		normal_price /= 2
+		gold_price /= 2
 	var sub := "普通 %d 金币 · 黄金系列 %d 金币 · %s 金币" % [
-		RunState.SHOP_PRICE, RunState.GOLD_SHOP_PRICE, " · ".join(item_bits)]
+		normal_price, gold_price, " · ".join(item_bits)]
 	# 副标题居中，所以宽度上限是「钱包左边缘到面板中线的距离」的两倍，再留 12 像素
 	var sub_max := (p.size.x * 0.5 - 262.0 - 12.0) * 2.0
 	var sub_size := 12

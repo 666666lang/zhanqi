@@ -272,6 +272,8 @@ const TREASURES := {
 		"job": "", "icon": "res://assets/treasures/goose_egg.png"},
 	"lizard_egg": {"name": "蜥蜴蛋", "desc": "每次进入事件，队伍每名角色获得 30 点经验",
 		"color": "b8d078", "job": "", "icon": "res://assets/treasures/lizard_egg.png"},
+	"ptero_egg": {"name": "翼龙蛋", "desc": "商店所有宝物半价", "color": "a8c8e0",
+		"job": "", "icon": "res://assets/treasures/ptero_egg.png"},
 }
 
 ## 锁住的宝物：功能依赖还没做出来的系统，暂时不放进宝箱池。
@@ -279,7 +281,7 @@ const LOCKED_TREASURES := []              # 暂时没有锁住的宝物（曲奇
 
 ## 特殊宝物：只能通过专门渠道（事件 / 赠礼 / 章节奖励等）获得，
 ## 不会出现在商店、宝箱、精英掉落、BOSS 黄金掉落里。加 id 到这里即可。
-const SPECIAL_TREASURES := ["quail_egg", "goose_egg", "lizard_egg"]   # 鹌鹑蛋 / 鹅蛋 / 蜥蜴蛋
+const SPECIAL_TREASURES := ["quail_egg", "goose_egg", "lizard_egg", "ptero_egg"]  # 鹌鹑蛋 / 鹅蛋 / 蜥蜴蛋 / 翼龙蛋
 
 ## 黄金系列：宝箱和精英掉落都抽不到，只能在商店买（售价 GOLD_SHOP_PRICE）。
 const GOLD_TREASURES := ["gold_crown", "gold_axe", "gold_tooth", "gold_arrowhead"]
@@ -1215,10 +1217,14 @@ func roll_shop() -> void:
 
 
 ## 这件货在商店卖多少：消耗品按 ITEMS 里的 price，黄金系列 GOLD_SHOP_PRICE，其余 SHOP_PRICE。
+## 有「翼龙蛋」时所有宝物半价（120 → 60、210 → 105），消耗品原价。
 func shop_price(id: String) -> int:
 	if ITEMS.has(id):
 		return int(ITEMS[id]["price"])
-	return GOLD_SHOP_PRICE if GOLD_TREASURES.has(id) else SHOP_PRICE
+	var base := GOLD_SHOP_PRICE if GOLD_TREASURES.has(id) else SHOP_PRICE
+	if has_treasure("ptero_egg"):
+		base = int(base / 2)
+	return base
 
 
 ## 这个 id 是不是消耗品。

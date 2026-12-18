@@ -3298,6 +3298,30 @@ func _initialize() -> void:
 	lizrs.shop_stock = ["lizard_egg"]
 	_check(not lizrs.shop_buy("lizard_egg"), "蜥蜴蛋不能在商店购买")
 	lizrs.queue_free()
+	# 翼龙蛋：商店所有宝物半价（道具原价）
+	var prs2 = load("res://scripts/run_state.gd").new()
+	root.add_child(prs2)
+	prs2.reset(false)
+	prs2.treasures = ["ptero_egg"]
+	prs2.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	_check(prs2.shop_price("iron_sword") == 60 and prs2.shop_price("gold_crown") == 105
+		and prs2.shop_price("small_potion") == 25 and prs2.shop_price("big_mana_potion") == 30,
+		"翼龙蛋：宝物半价（普通 120 → %d、黄金系列 210 → %d），道具原价" % [
+			prs2.shop_price("iron_sword"), prs2.shop_price("gold_crown")])
+	prs2.treasures = ["ptero_egg"]
+	prs2.gold = 60
+	prs2.shop_stock = ["iron_sword"]
+	prs2.shop_bought = []
+	_check(prs2.shop_buy("iron_sword") and prs2.gold == 0, "翼龙蛋：60 金币就能买下原价 120 的宝物")
+	prs2.treasures = ["ptero_egg"]
+	prs2.gold = 105
+	prs2.shop_stock = ["gold_crown"]
+	prs2.shop_bought = []
+	_check(prs2.shop_buy("gold_crown") and prs2.gold == 0, "翼龙蛋：105 金币买下原价 210 的黄金系列")
+	prs2.treasures = []
+	_check(prs2.shop_price("iron_sword") == 120 and prs2.shop_price("gold_crown") == 210,
+		"没有翼龙蛋：宝物原价")
+	prs2.queue_free()
 	# 曲奇已解锁 + 进商店回血
 	_check(not shs.LOCKED_TREASURES.has("cookie"), "曲奇已经解锁（能出现在商店/宝箱里）")
 	shs.treasures = ["cookie"]
