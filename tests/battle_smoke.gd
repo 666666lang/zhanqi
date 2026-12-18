@@ -1945,8 +1945,9 @@ func _initialize() -> void:
 	_check(not got1.is_empty() and evs.TREASURES.has(got1)
 		and evs.treasures.size() == 1 and evs.progress == 1,
 		"开箱拿到一件宝物并推进")
-	# 剩下的全部开完（宝箱池 = 宝物总数 - 黄金系列，黄金系列只能去商店买）
-	var total_items: int = evs.TREASURES.size() - evs.GOLD_TREASURES.size()
+	# 剩下的全部开完（宝箱池 = 宝物总数 - 黄金系列 - 特殊宝物）
+	var total_items: int = evs.TREASURES.size() - evs.GOLD_TREASURES.size() \
+		- evs.SPECIAL_TREASURES.size()
 	for k in range(1, total_items):
 		var got_next: String = evs.finish_event("chest")
 		_check(not got_next.is_empty(), "第 %d 只宝箱拿到宝物" % (k + 1))
@@ -1959,6 +1960,42 @@ func _initialize() -> void:
 	_check(not chest_gold, "宝箱开不出黄金系列（黄金头冠 / 巨斧 / 牙齿 / 箭头）")
 	_check(evs.finish_event("chest").is_empty(), "宝箱池拿完后开箱是空箱")
 	_check(evs.finish_event("chest").is_empty(), "再开一次还是空箱")
+
+	# 特殊宝物：不进商店 / 宝箱 / 精英掉落 / BOSS 黄金掉落（只能通过 grant_treasure 等专门渠道获得）
+	var sps = load("res://scripts/run_state.gd").new()
+	root.add_child(sps)
+	sps.reset(false)
+	sps.party = [{"job": "swordsman", "hp": 50, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "archer", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0},
+		{"job": "mage", "hp": 40, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	sps.treasures = []
+	var sp_ok := true
+	for spid in sps.SPECIAL_TREASURES:
+		var sid := String(spid)
+		if not sps.TREASURES.has(sid) or sps.GOLD_TREASURES.has(sid):
+			sp_ok = false
+		if sps._treasure_pool(true, true).has(sid) or sps._treasure_pool(true, false).has(sid):
+			sp_ok = false
+		sps.shop_stock = [sid]
+		sps.gold = 99999
+		if sps.shop_buy(sid):
+			sp_ok = false
+	_check(sp_ok, "特殊宝物不在商店 / 宝箱 / 掉落的池子里，也买不到（名单 %d 件）" % sps.SPECIAL_TREASURES.size())
+	# 打开全部宝箱，特殊宝物不会混进来
+	for sk in 40:
+		var got_sp: String = sps.open_chest()
+		if got_sp != "" and sps.SPECIAL_TREASURES.has(got_sp):
+			sp_ok = false
+	_check(sp_ok, "连开 40 次宝箱也开不出特殊宝物")
+	# grant_treasure：专门发放，重复拿无效
+	if not sps.SPECIAL_TREASURES.is_empty():
+		var first_sp := String(sps.SPECIAL_TREASURES[0])
+		sps.treasures = []
+		_check(sps.grant_treasure(first_sp) and sps.has_treasure(first_sp),
+			"grant_treasure() 可以直接发放特殊宝物")
+		_check(not sps.grant_treasure(first_sp), "特殊宝物不能重复拿")
+		_check(not sps.grant_treasure("no_such_treasure"), "不存在的宝物 id 发不出去")
+	sps.queue_free()
 
 	# 铁剑：剑士暴击率 +10%
 	var irs = load("res://scripts/run_state.gd").new()
@@ -2947,7 +2984,8 @@ func _initialize() -> void:
 	var want1 := 0
 	for tid1 in ers.TREASURES:
 		var tj1 := String((ers.TREASURES[tid1] as Dictionary).get("job", ""))
-		if (tj1 == "" or tj1 == "swordsman") and not ers.GOLD_TREASURES.has(String(tid1)):
+		if (tj1 == "" or tj1 == "swordsman") and not ers.GOLD_TREASURES.has(String(tid1)) \
+				and not ers.SPECIAL_TREASURES.has(String(tid1)):
 			want1 += 1
 	_check(not dup and not off_class and seen.size() == want1,
 		"只有剑士时掉落全是剑士 / 通用宝物（%d 件里出了 %d 件）" % [want1, seen.size()])
@@ -2964,9 +3002,11 @@ func _initialize() -> void:
 			continue
 		seen3[d3] = true
 		ers.treasures.append(d3)
-	_check(seen3.size() == ers.TREASURES.size() - ers.GOLD_TREASURES.size(),
-		"三职业齐全时除黄金系列外的 %d 件都可能掉落（实际 %d）" % [
-			ers.TREASURES.size() - ers.GOLD_TREASURES.size(), seen3.size()])
+	_check(seen3.size() == ers.TREASURES.size() - ers.GOLD_TREASURES.size() \
+			- ers.SPECIAL_TREASURES.size(),
+		"三职业齐全时除黄金系列 / 特殊宝物外的 %d 件都可能掉落（实际 %d）" % [
+			ers.TREASURES.size() - ers.GOLD_TREASURES.size() - ers.SPECIAL_TREASURES.size(),
+			seen3.size()])
 	# 宝箱也按队伍职业过滤：只有剑士时只开出剑士 / 通用宝物，开完就是空箱
 	ers.party = ers.party.slice(0, 1)
 	ers.treasures = []

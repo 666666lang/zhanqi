@@ -271,6 +271,10 @@ const TREASURES := {
 ## 锁住的宝物：功能依赖还没做出来的系统，暂时不放进宝箱池。
 const LOCKED_TREASURES := []              # 暂时没有锁住的宝物（曲奇已随商店开放）
 
+## 特殊宝物：只能通过专门渠道（事件 / 赠礼 / 章节奖励等）获得，
+## 不会出现在商店、宝箱、精英掉落、BOSS 黄金掉落里。加 id 到这里即可。
+const SPECIAL_TREASURES := []
+
 ## 黄金系列：宝箱和精英掉落都抽不到，只能在商店买（售价 GOLD_SHOP_PRICE）。
 const GOLD_TREASURES := ["gold_crown", "gold_axe", "gold_tooth", "gold_arrowhead"]
 
@@ -1236,6 +1240,8 @@ func consume_item(id: String) -> bool:
 func shop_buy(id: String) -> bool:
 	if ITEMS.has(id):
 		return shop_buy_item(id)
+	if SPECIAL_TREASURES.has(id):
+		return false          # 特殊宝物不上架
 	if not shop_stock.has(id) or shop_bought.has(id) or treasures.has(id):
 		return false
 	var price := shop_price(id)
@@ -1451,6 +1457,16 @@ func has_treasure(id: String) -> bool:
 	return treasures.has(id)
 
 
+## 直接给一件宝物（事件 / 特殊渠道用）：不经过商店 / 宝箱 / 掉落的随机池。
+## 已有或 id 不存在时返回 false。
+func grant_treasure(id: String) -> bool:
+	if not TREASURES.has(id) or treasures.has(id):
+		return false
+	treasures.append(id)
+	queue_fx(id)
+	return true
+
+
 ## 还没拥有、没锁住的宝物池。match_party = true 时再按队伍职业过滤：
 ## 只留队伍里有的职业的宝物 + 通用宝物（比方只有剑士时，弓手 / 法师宝物不会出现）。
 ## with_gold = false（默认）时不含黄金系列 —— 宝箱和精英掉落抽不到，只有商店传 true。
@@ -1458,7 +1474,7 @@ func _treasure_pool(match_party := true, with_gold := false) -> Array:
 	var pool: Array = []
 	for id in TREASURES:
 		var tid := String(id)
-		if LOCKED_TREASURES.has(tid) or treasures.has(tid):
+		if LOCKED_TREASURES.has(tid) or SPECIAL_TREASURES.has(tid) or treasures.has(tid):
 			continue
 		if not with_gold and GOLD_TREASURES.has(tid):
 			continue
@@ -1508,7 +1524,7 @@ func roll_gold_treasure() -> String:
 	var pool: Array = []
 	for id in GOLD_TREASURES:
 		var tid := String(id)
-		if treasures.has(tid):
+		if treasures.has(tid) or SPECIAL_TREASURES.has(tid):
 			continue
 		var job := String((TREASURES[tid] as Dictionary).get("job", ""))
 		if job != "" and not has_job(job):
