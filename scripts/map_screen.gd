@@ -543,9 +543,7 @@ func _shop_card_bought(id: String) -> bool:
 
 func _shop_click(pos: Vector2) -> void:
 	if _shop_leave_rect().has_point(pos):
-		var bonus: int = RunState.leave_shop()
-		if bonus > 0:
-			_show_toast("鹌鹑蛋：离开商店 金币 +40%%（+%d）" % bonus)
+		RunState.leave_shop()
 		_shop_open = false
 		return
 	for i in _shop_card_count():
