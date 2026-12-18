@@ -268,6 +268,8 @@ const TREASURES := {
 		"job": "", "icon": "res://assets/treasures/portfolio.png"},
 	"quail_egg": {"name": "鹌鹑蛋", "desc": "离开商店时，金币 +40%", "color": "e8dcc0",
 		"job": "", "icon": "res://assets/treasures/quail_egg.png"},
+	"goose_egg": {"name": "鹅蛋", "desc": "战斗胜利获得的经验 +15%", "color": "e8e4d8",
+		"job": "", "icon": "res://assets/treasures/goose_egg.png"},
 }
 
 ## 锁住的宝物：功能依赖还没做出来的系统，暂时不放进宝箱池。
@@ -275,7 +277,7 @@ const LOCKED_TREASURES := []              # 暂时没有锁住的宝物（曲奇
 
 ## 特殊宝物：只能通过专门渠道（事件 / 赠礼 / 章节奖励等）获得，
 ## 不会出现在商店、宝箱、精英掉落、BOSS 黄金掉落里。加 id 到这里即可。
-const SPECIAL_TREASURES := ["quail_egg"]     # 鹌鹑蛋
+const SPECIAL_TREASURES := ["quail_egg", "goose_egg"]     # 鹌鹑蛋 / 鹅蛋
 
 ## 黄金系列：宝箱和精英掉落都抽不到，只能在商店买（售价 GOLD_SHOP_PRICE）。
 const GOLD_TREASURES := ["gold_crown", "gold_axe", "gold_tooth", "gold_arrowhead"]
@@ -304,6 +306,7 @@ const IRON_SWORD_CRIT := 10        # 铁剑：剑士暴击率 +10%
 const CHESTPLATE_DR := 10          # 胸甲：剑士受到伤害 -10%
 const BIG_MEAT_HP_MULT := 1.15     # 大肉：剑士生命上限 +15%
 const WATERMELON_HEAL := 0.1       # 西瓜：剑士战后回复 10% 生命上限
+const GOOSE_EGG_XP_PCT := 15        # 鹅蛋：战斗胜利获得的经验 +15%
 const CROWN_SHIELD_PCT := 15       # 黄金头冠：回合结束获得攻击 15% 的护甲
 const GOLD_AXE_ATK_GROWTH := 10    # 黄金巨斧：每次技能伤害后本场攻击 +10%
 const LONGBOW_CRIT_DMG := 30       # 长弓：弓手暴击伤害 +30%（1.5 → 1.8 倍）
@@ -1382,6 +1385,16 @@ func promote(index: int, kind: String) -> void:
 	pending_promotion = -1
 
 
+## 这一场战斗实际能拿到的总经验（含宝物加成：鹅蛋 +15%，四舍五入）。
+func battle_xp_total() -> int:
+	var base := int(current_node().get("xp", 0))
+	if base <= 0:
+		return 0
+	if has_treasure("goose_egg"):
+		return base + (base * GOOSE_EGG_XP_PCT + 50) / 100
+	return base
+
+
 ## 这一场经验平摊的人数：满级的队员不参与，阵亡的照常参与。
 func xp_share_count(records: Array) -> int:
 	var n := 0
@@ -1398,7 +1411,7 @@ func xp_share_count(records: Array) -> int:
 ## 只算不写：预测这场战斗结算后谁会升级（给战斗内的升级特效用）。
 func preview_level_ups(records: Array) -> Array:
 	var out: Array = []
-	var xp_total := int(current_node().get("xp", 0))
+	var xp_total := battle_xp_total()
 	if xp_total <= 0:
 		return out
 	var share_count := xp_share_count(records)
@@ -1632,7 +1645,7 @@ func finish_battle(won: bool, records: Array, auto_loot := true) -> void:
 		# 弹窗里点过才入账；没点就一分没有（宝物同理，点的时候已经进了宝物栏）
 		last_gold_gain = claimed
 
-	var xp_total := int(current_node().get("xp", 0))
+	var xp_total := battle_xp_total()
 	var share_count := xp_share_count(records)
 	last_level_ups = []
 	for i in party.size():

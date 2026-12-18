@@ -3234,6 +3234,43 @@ func _initialize() -> void:
 			qchest_ok = false
 	_check(qchest_ok, "鹌鹑蛋开宝箱开不出来（80 次）")
 	qrs.queue_free()
+	# 鹅蛋：战斗胜利获得的经验 +15%（四舍五入）
+	var gers = load("res://scripts/run_state.gd").new()
+	root.add_child(gers)
+	gers.reset(false)
+	gers.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	gers.progress = 0
+	gers.treasures = ["goose_egg"]
+	gers.nodes[0]["xp"] = 12
+	_check(gers.battle_xp_total() == 14, "鹅蛋：一级 12 经验 → 14（+15%%）")
+	gers.nodes[0]["xp"] = 24
+	_check(gers.battle_xp_total() == 28, "鹅蛋：二级 24 经验 → 28")
+	gers.nodes[0]["xp"] = 42
+	_check(gers.battle_xp_total() == 48, "鹅蛋：三级 42 经验 → 48")
+	gers.nodes[0]["xp"] = 90
+	_check(gers.battle_xp_total() == 104, "鹅蛋：BOSS 90 经验 → 104")
+	gers.treasures = []
+	gers.nodes[0]["xp"] = 42
+	_check(gers.battle_xp_total() == 42, "没有鹅蛋：经验不变")
+	# 战斗结算实际入账（40 → 46）并触发升级（52 → 60，1 级升到 4 级）
+	gers.treasures = ["goose_egg"]
+	gers.nodes[0]["xp"] = 40
+	gers.progress = 0
+	gers.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	var gprev0: Array = gers.preview_level_ups([{"index": 0, "alive": true}])
+	gers.finish_battle(true, [{"index": 0, "hp": 70, "alive": true, "mana": 0}], false)
+	_check(absf(float(gers.party[0]["xp"]) - 46.0) < 0.001,
+		"鹅蛋：战斗胜利实际入账 46 经验（实际 %.1f）" % float(gers.party[0]["xp"]))
+	gers.nodes[0]["xp"] = 52
+	gers.progress = 0
+	gers.party = [{"job": "swordsman", "hp": 70, "xp": 0.0, "level": 1, "hp_bonus": 0}]
+	var gprev1: Array = gers.preview_level_ups([{"index": 0, "alive": true}])
+	gers.treasures = []
+	var gprev2: Array = gers.preview_level_ups([{"index": 0, "alive": true}])
+	_check(gprev1.size() == 1 and int(gprev1[0]["to"]) == 4
+		and (gprev2.is_empty() or int(gprev2[0]["to"]) == 3),
+		"鹅蛋的加成同样体现在升级预览里（52 经验：有蛋升到 4 级、没蛋到 3 级）")
+	gers.queue_free()
 	# 曲奇已解锁 + 进商店回血
 	_check(not shs.LOCKED_TREASURES.has("cookie"), "曲奇已经解锁（能出现在商店/宝箱里）")
 	shs.treasures = ["cookie"]
